@@ -90,7 +90,7 @@ const spend = (u, n) => {
   check(Number.isSafeInteger(n) && n >= 0 && u.coins >= n, 'You need more coins.');
   u.coins -= n;
 };
-const history = (p, t, m) => p.log.push([t, m]);
+const history = (p, t, m, ...keepers) => p.log.push([t, m, ...keepers]);
 const all = (w) => Object.values(w.people);
 const free = vacant;
 const space = (w, u) => check(free(w, u) > 0, 'Every slot is full.');
@@ -361,7 +361,7 @@ function seal(p, u, t, delay) {
   p.o = u.i;
   p.ready = t + delay;
   p.sealed = t;
-  history(p, t, 'Incubation started by ' + u.name);
+  history(p, t, 'Incubation started by ' + u.name, u.i);
 }
 export function action(w, u, a, t) {
   const p = w.pets.find((p) => p.id === a.id),
@@ -437,7 +437,7 @@ export function action(w, u, a, t) {
         u.started = true;
         delete u.starterEgg;
       }
-      history(p, t, 'Hatched by ' + u.name);
+      history(p, t, 'Hatched by ' + u.name, u.i);
       return p.id;
     }
     case 'alias':
@@ -823,7 +823,7 @@ export function action(w, u, a, t) {
           [give, u],
           [take, other],
         ]) {
-          history(q, t, w.people[q.o].name + ' traded to ' + to.name);
+          history(q, t, w.people[q.o].name + ' traded to ' + to.name, q.o, to.i);
           if (w.people[q.o].portrait === q.id) delete w.people[q.o].portrait;
           q.o = to.i;
           q.hat = 0;
@@ -865,7 +865,7 @@ export function action(w, u, a, t) {
       check(!p.ask && a.confirm === p.name, 'Type the pet name to confirm.');
       clearTrades(w, p.id);
       if (u.portrait === p.id) delete u.portrait;
-      history(p, t, 'Retired by ' + u.name);
+      history(p, t, 'Retired by ' + u.name, u.i);
       p.o = -1;
       p.hat = 0;
       break;
@@ -979,12 +979,13 @@ export function view(w, u, t) {
   const rival = u.run?.k === 10 && sledRanks.find((q) => q.i !== u.i);
   const people = Object.fromEntries(
     all(w)
-      .filter((x) => x.started || x.i === u.i)
-      .map(({ i, name, won, clan, base, mine, requests, island, portrait, mineLevel, caveLevel }) => [
+      .map(({ i, name, won, clan, base, mine, requests, island, portrait, mineLevel, caveLevel, founder, started }) => [
         i,
         {
           i,
           name,
+          founder,
+          starting: !started,
           won,
           trophies: trophyTotal(w.people[i]),
           skyWins: w.people[i].skyWins || 0,

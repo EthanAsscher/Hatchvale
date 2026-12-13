@@ -114,13 +114,17 @@ const owned = () => S.pets.filter((p) => p.o === U.i);
 const pets = () => owned().filter((p) => p.l);
 const eggsOwned = () => owned().filter((p) => p.ready);
 const stock = (k) => S.pets.filter((p) => p.n === S.release.n && p.o === 0 && (k == null || p.pack === k));
-const who = (p) => S.people[p.o]?.name || (p.o === 0 ? 'Available' : p.l ? 'Retired' : 'Expired');
+const who = (p) =>
+  S.people[p.o] ? S.people[p.o].name + ' · #' + pad(p.o)
+    : p.o === 0 ? 'Available' : p.l ? 'Retired' : 'Expired';
 const age = (p) => stage(p.l) + ' · Lv. ' + p.l;
 const serial = (p) =>
-  (p.r === -1 ? (p.k === darkStarter ? 'Founder' : 'Starter') : seasonName(p.n)) +
+  (p.r === -1 ? (p.k === darkStarter ? 'Eclipse' : 'Starter') : seasonName(p.n)) +
   ' · #' +
   pad(p.s) +
-  (p.total ? ' / ' + p.total : '');
+  (p.k === darkStarter
+    ? ' · ' + num(S.pets.filter((q) => q.k === darkStarter).length) + ' chosen'
+    : p.total ? ' / ' + num(p.total) : '');
 const coin = (n, a = 22) => '<span class="coins">' + icon('Coin', a) + num(n) + '</span>';
 const btn = (a, label, c = '', dis = false) =>
   '<button type="button" class="btn ' +
@@ -402,6 +406,7 @@ const routes = {
   offer: 'offer',
 };
 const childRoutes = [
+  'keeper',
   'walletHistory',
   'pet',
   'growth',
@@ -552,7 +557,7 @@ function meet(k) {
     `<div class="portrait">${drake(k)}</div>
  <div class="center">${tag(k)}<strong class="badge">${d.trait}</strong></div>
  <p class="bio">${d.bio}</p>
- ${k === darkStarter ? '<p class="founderSeal">✦ Founder exclusive · First 1,000 keepers</p>' : ''}
+ ${k === darkStarter ? `<p class="founderSeal">✦ Founder exclusive · ${num(Math.max(0, founderCap - S.founders))} of 1,000 places left</p>` : ''}
  ${btn('incubate', icon('Egg') + ' Choose ' + d.name, 'gold wide', !S)}
  <small class="note">Hatches in ${S.test?.fast ? '1s' : timeLabel(hatchDelay(k))} · ${S.test ? 'Private test starter' : 'Your free starter stays with you forever.'}</small>`,
     'compact',
@@ -906,7 +911,7 @@ async function refresh() {
     busy ||
     document.hidden ||
     Date.now() - lastRefresh <
-      (['friends', 'contact', 'chat', 'listing', 'market', 'visit', 'quote'].includes(modal)
+      (['friends', 'keeper', 'contact', 'chat', 'listing', 'market', 'reg', 'stock', 'record', 'visit', 'quote'].includes(modal)
         ? 3200
         : 14000) ||
     ['race', 'hatching', 'revealed', 'unseal', 'arcade'].includes(modal)
@@ -989,7 +994,8 @@ async function refresh() {
     )
       mineScreen(+currentRoute.split(':')[1] || selected);
     if (modal === 'pets' && (changes || changedSlots || walletChanged || differentListings)) collection();
-    if (modal === 'reg' && changedPets)
+    if (modal === 'keeper' && (changedSocial || changedPets)) keeperCard(+currentRoute.split(':')[1]);
+    if (modal === 'reg' && (changedPets || changedSocial))
       registry(currentRoute.includes(':') ? +currentRoute.split(':')[1] : S.release.n);
     if (modal === 'stock' && (changedPets || changedSocial)) {
       const [, n, k] = currentRoute.split(':');
@@ -1016,16 +1022,14 @@ async function refresh() {
     }
     if (modal === 'quote' && (changedPets || changedBase)) pricePage(focusId);
     if (modal === 'friends' && (changedSocial || changedPets)) {
-      const field = $('#keeperSearch'),
-        term = field?.value,
-        focused = field && field === document.activeElement;
+      const field = $('#keeperSearch');
+      const focused = field && field === document.activeElement;
+      const caret = field?.selectionStart;
       friends(buddyPage);
-      const next = $('#keeperSearch');
-      if (next && term) {
-        next.value = term;
-        next.oninput();
+      if (focused) {
+        $('#keeperSearch').focus({ preventScroll: true });
+        $('#keeperSearch').setSelectionRange(caret, caret);
       }
-      if (next && focused) next.focus({ preventScroll: true });
     }
     if (modal === 'visit' && (changedSocial || changedPets)) visit(visiting);
     if (modal === 'viewPet' && (changedSocial || changedPets)) visitorPet(+currentRoute.split(':')[1]);
@@ -1478,7 +1482,7 @@ function hud() {
     stats.dataset.funds = current.join(',');
     $('#stats').dataset.rendered = signature;
     $('#stats').innerHTML =
-      `<button class="profile ${S.test ? 'ownerButton' : ''}" data-a="${S.test ? 'admin' : 'profile'}"><div class="roundArt">${drake(primary.k, primary.l, primary.hat, false, true)}</div><span>${S.test ? 'Admin Mode' : U.name}<small>${owned().length + held(S, U.i)} / ${U.cap} slots</small></span></button>
+      `<button class="profile ${S.test ? 'ownerButton' : ''}" data-a="${S.test ? 'admin' : 'profile'}"><div class="roundArt">${drake(primary.k, primary.l, primary.hat, false, true)}</div><span>${S.test ? 'Admin Mode' : U.name}<small>#${pad(U.i)} · ${owned().length + held(S, U.i)} / ${U.cap} slots</small></span></button>
  <button type="button" class="topstat coinReadout" data-a="coins" aria-label="${S.test ? 'Admin Mode · Unlimited coins' : 'Buy coins with gems · ' + num(U.coins) + ' coins'}" title="${S.test ? 'Admin Mode' : 'Buy coins with gems'}">${S.test ? infiniteBalance('Coin', 32) : coin(U.coins, 32)}<i aria-hidden="true">+</i></button><button class="topstat gemStat" data-a="gems" aria-label="Gem pouch">${S.test ? infiniteBalance('Gem', 31) : gem(U.gems, 31)}</button><button class="topstat trophyStat" data-a="leagues" title="${leagues[leagueFor(trophyTotal(U))][0]} League" aria-label="Trophy leagues · ${num(trophyTotal(U))} trophies">${icon('Trophy', 30)}${num(trophyTotal(U))}</button>`;
     if (last && !S.test && !document.body.classList.contains('calm')) {
       const counters = stats.querySelectorAll('.topstat');
@@ -1858,6 +1862,7 @@ function profile() {
  <button class="careerLink" data-a="board:1">${trophyLine()} <b>All-time standings</b></button>
  <div class="row"><strong>${S.login ? 'Signed in with Hatchvale' : 'Local preview'}</strong>${S.login ? '<button class="btn sm" data-a="logout">Sign out</button>' : ''}</div>
  ${U.founder ? `<div class="founderSeal">✦ Founder #${pad(U.founder)} / 1,000</div>` : ''}
+ ${btn('friends:1', 'All keepers · ' + num(Object.keys(S.people).length), 'sky wide')}
  ${S.login && !S.test ? btn('loginSettings', 'Email sign-in', 'sky wide') : ''}
  ${btn('saves', 'Cloud save &amp; devices', 'teal wide')}
  <div class="rename"><input maxlength="14" id="alias" value="${U.name}" aria-label="Keeper name"/>${btn('alias', 'Save name', 'teal sm')}</div>
@@ -2700,7 +2705,9 @@ function registry(n = S.release.n) {
     'The registry',
     `<div class="stack">
  <div class="tabs">${editions.map((j) => btn('reg:' + j, j < 0 ? 'Starters' : seasonName(j), (j === n ? 'gold ' : '') + 'sm')).join('')}</div>
- <div class="row"><h3>${total.live} circulating</h3><span class="badge">${n < 0 ? 'Open series' : n === S.release.n && stock().length ? stock().length + ' available' : n === S.release.n ? 'Sold out' : 'Closed'}</span></div>
+ <div class="row">${btn('friends:1', icon('Friends', 22) + ' All keepers · ' + num(Object.keys(S.people).length), 'sky sm')}${btn('market:1', 'Market · ' + S.pets.filter(p=>p.ask).length + ' listed','teal sm')}</div>
+ ${n < 0 ? founderPanel() : ''}
+ <div class="row"><h3>${total.live} circulating</h3><span class="badge">${n < 0 ? 'Starter series' : n === S.release.n && stock().length ? stock().length + ' available' : n === S.release.n ? 'Sold out' : 'Closed'}</span></div>
  ${
    n < 0
      ? ''
@@ -2714,17 +2721,43 @@ function registry(n = S.release.n) {
        active = set.filter((v) => v.o > 0 && v.l).length,
        stock = set.filter((v) => !v.o).length,
        listed = set.filter((v) => v.ask).length;
-     return `<button class="transfer tone${p.r + 1}" data-a="stock:${n}:${p.k}"><div class="stamp"><span>${icon(dragons[p.k].type, 20)} ${tiers[p.r] || 'Starter'}</span>${set.some((v) => v.o === U.i) ? '★' : ''}</div><div class="sketch">${drake(p.k, 1, 0, false, true)}</div><h3>${dragons[p.k].name}</h3><div class="tagprice"><small>In circulation</small><b>${active} / ${set.length}</b></div><div class="bidline">${n < 0 ? 'Open series' : stock + ' left · ' + listed + ' listed'}</div></button>`;
+     return `<button class="transfer tone${p.r + 1}" data-a="stock:${n}:${p.k}"><div class="stamp"><span>${icon(dragons[p.k].type, 20)} ${p.k === darkStarter ? 'Founder' : tiers[p.r] || 'Starter'}</span>${set.some((v) => v.o === U.i) ? '★' : ''}</div><div class="sketch">${drake(p.k, 1, 0, false, true)}</div><h3>${dragons[p.k].name}</h3><div class="tagprice"><small>In circulation</small><b>${active} / ${set.length}</b></div><div class="bidline">${p.k === darkStarter ? set.length + ' chosen' : n < 0 ? 'Open series' : stock + ' left · ' + listed + ' listed'}</div></button>`;
    })
    .join('')}</div>
  <small>Only hatched, owned pets circulate. Listed pets still count. A star marks a species you own.</small></div>`,
     'exchange',
   );
 }
+let serialView = { key: '', term: '', page: 0 };
+function serialRows(arr) {
+  const term = serialView.term.toLowerCase().trim();
+  const matches = arr.filter((p) => {
+    if (!term) return true;
+    if (/^#?\d+$/.test(term)) return p.s === Number(term.replace('#', ''));
+    return (S.people[p.o]?.name || '').toLowerCase().includes(term);
+  });
+  const size = 30, pages = Math.ceil(matches.length / size);
+  serialView.page = Math.max(0, Math.min(serialView.page, pages - 1));
+  const start = size * serialView.page;
+  const nav = pages < 2 ? '' : `<div class="row">
+    ${btn('serialPage:-1','Previous','sm',!start)}
+    <small>${start+1}–${Math.min(matches.length,start+size)} of ${num(matches.length)}</small>
+    ${btn('serialPage:1','Next','sm',serialView.page+1>=pages)}</div>`;
+  $('#serialRows').innerHTML = nav + (matches.slice(start, start + size).map((p) =>
+    `<button class="rowLine" data-a="record:${p.id}"><strong>#${pad(p.s)}</strong>
+    <span>${who(p)}</span><span>${p.ask ? coin(p.ask) : p.o < 0 ? 'Closed' : p.l ? 'Lv. ' + p.l : p.ready ? 'Incubating' : 'Egg'}</span></button>`,
+  ).join('') || '<small class="center">No serials match this search.</small>');
+}
 function ledger(n, k) {
-  const arr = S.pets.filter((p) => p.n === n && p.k === k);
+  const key = 'stock:' + n + ':' + k;
+  const focus = $('#serialSearch') === document.activeElement;
+  if (serialView.key !== key || (modal !== 'stock' && restoreScroll === null))
+    serialView = { key, term: '', page: 0 };
+  const arr = S.pets.filter((p) => p.n === n && p.k === k).sort((a,b) => a.s-b.s);
   if (!arr.length) return registry();
   const counts = supply(arr),
+    remaining = Math.max(0, founderCap - S.founders),
+    limit = k !== darkStarter ? 'Open' : (remaining ? '≤ ' : '') + num(counts.issued + remaining),
     prices = arr.filter((p) => p.ask).map((p) => p.ask);
   const stat = (l, t) => '<div><strong>' + t + '</strong><small>' + l + '</small></div>';
   panel(
@@ -2732,14 +2765,26 @@ function ledger(n, k) {
     dragons[k].name,
     `<div class="stack">
  <div class="row">${tag(k)}${cc(arr[0])}</div>
- <div class="numbers">${stat('Total issue', counts.issued)}${stat('Circulating', counts.live)}${stat('Keepers', counts.keepers)}${stat('Available', counts.available)}${stat('Incubating', counts.incubating)}${stat('For sale', counts.listed)}${stat('Retired', counts.retired)}${stat('Expired', counts.expired)}</div>
+ <div class="numbers">${n === -1 ? stat(k === darkStarter && !remaining ? 'Final supply' : 'Series cap', limit) : stat('Total issue', counts.issued)}${stat('Circulating', counts.live)}${stat('Keepers', counts.keepers)}${n === -1 ? stat('Chosen', counts.issued) : stat('Available', counts.available)}${stat('Incubating', counts.incubating)}${stat('For sale', counts.listed)}${stat('Retired', counts.retired)}${stat('Expired', counts.expired)}</div>
  <div class="row"><strong>Lowest listing</strong>${prices.length ? coin(Math.min(...prices)) : 'None'}</div>
- ${k === darkStarter ? '<small>Only the first 1,000 keepers can choose Eclipse. Each one has its own serial. Founder numbers count all starter choices.</small>' : ''}
- <small>Listings count in circulation. Expired eggs were never sold. Retired pets once hatched.</small>
- ${n >= 0 ? btn('price:' + arr[0].id, 'Price history', 'sky wide') : ''}<h3>Serial numbers</h3><div class="rows">${arr.map((p) => `<button class="rowLine" data-a="record:${p.id}"><strong>#${pad(p.s)}</strong><span>${who(p)} </span><span>${p.ask ? coin(p.ask) : p.o < 0 ? 'Closed' : p.l ? 'Lv. ' + p.l : p.ready ? 'Incubating' : 'Egg'}</span></button>`).join('')}</div></div>`,
+ ${k === darkStarter ? '<small>Only the first 1,000 starter choices are eligible. Eclipse serials count only the keepers who chose Eclipse.</small>' : ''}
+ <small>${n < 0 ? 'Starters stay with their keeper. Eggs enter circulation when they hatch.' : 'Listings count in circulation. Expired eggs were never sold. Retired pets once hatched.'}</small>
+ ${n >= 0 ? btn('price:' + arr[0].id, 'Price history', 'sky wide') : ''}<h3>Serial numbers</h3>
+ <input type="search" id="serialSearch" aria-label="Find a serial" placeholder="Serial # or keeper name">
+ <div class="rows" id="serialRows"></div></div>`,
     '',
     'reg:' + n,
   );
+  currentRoute = key;
+  const field = $('#serialSearch');
+  field.value = serialView.term;
+  field.oninput = () => {
+    serialView.term = field.value;
+    serialView.page = 0;
+    serialRows(arr);
+  };
+  serialRows(arr);
+  if (focus) field.focus({ preventScroll: true });
 }
 let origin;
 function record(id) {
@@ -2762,7 +2807,7 @@ function record(id) {
     'record',
     p.name || dragons[p.k].name,
     `<div class="stack"><div class="duo"><div class="portrait">${p.l ? drake(p.k, p.l, p.hat) : egg(p.k)}</div>
- <div class="details">${cc(p)}<strong>${p.o < 0 ? (p.l ? 'Retired at Lv. ' + p.l : 'Expired') : p.l ? age(p) : p.ready ? 'Incubating' : 'Available'}</strong><small>${serial(p)}</small><small>${who(p)} </small></div></div>
+ <div class="details">${cc(p)}<strong>${p.o < 0 ? (p.l ? 'Retired at Lv. ' + p.l : 'Expired') : p.l ? age(p) : p.ready ? 'Incubating' : 'Available'}</strong><small>${serial(p)}</small>${p.o > 0 ? btn('keeper:' + p.o, who(p), 'sky sm') : '<small>' + who(p) + '</small>'}</div></div>
  <p class="fine">${dragons[p.k].bio}</p>
  ${mine ? (p.ready ? btn('warm:' + id, 'View egg', 'teal wide') : btn('pet:' + id, 'Open pet card', 'teal wide')) : p.ask ? btn('confirmBuy:' + id, 'Buy for ' + coin(p.ask), 'gold wide') : ''}
  ${p.r >= 0 ? btn('price:' + id, 'Price history', 'sky wide') : ''}<h3>History</h3>
@@ -2771,7 +2816,8 @@ function record(id) {
      ? p.log
          .slice()
          .reverse()
-         .map(([t, m]) => '<div><small>' + fmt(t) + '</small>' + m + '</div>')
+         .map(([t, m, ...ids]) => `<div class="keeperEvent"><small>${fmt(t)}</small>${m}
+             ${ids.length ? '<div>' + ids.map(i=>btn('keeper:'+i,'Keeper #'+pad(i),'sm')).join(' → ') + '</div>' : ''}</div>`)
          .join('')
      : p.o < 0
        ? '<p>Edition closed.</p>'
@@ -2891,6 +2937,7 @@ function market(i = page) {
  <div class="marketTabs">${marketMenu.map((s, j) => btn('market:' + j, s, (page === j ? 'gold ' : '') + 'sm')).join('')}</div>
  <div class="searchbar"><input type="search" id="petsearch" placeholder="Search pets" aria-label="Search pets"><select id="rarity" aria-label="Rarity"><option value="">All rarities</option>${tiers.map((s, i) => `<option value="${i}">${s}</option>`).join('')}</select>
  <select id="sorting" aria-label="Sort cards"><option value="new">Newest</option><option value="cheap">Price low</option><option value="dear">Price high</option>${page === 1 || page === 3 ? '<option value="end">Ending soon</option>' : ''}<option value="name">Name A–Z</option></select>${btn('offer', 'Sell', 'teal sm')}</div>
+ <div class="row marketStats">${btn('reg', 'Registry', 'sm')}<small></small>${btn('friends:1', 'Keepers', 'sm')}</div>
  <div id="quotes"></div>
  ${page === 3 ? `<h3>Activity</h3><div id="marketNews">${marketNews()}</div>` : '<small>Estimates use rarity and edition size. Only completed sales move the chart.</small>'}
  </div>`,
@@ -2914,6 +2961,9 @@ function drawMarket() {
   const row = $('#quotes');
   if (!row) return;
   $('.marketHeader').innerHTML = marketSummary();
+  const completed = Object.values(S.sales).reduce((n, rows) => n + rows.length, 0);
+  $('.marketStats small').textContent =
+    S.pets.filter((p) => p.ask).length + ' listed · ' + num(completed) + (completed === 1 ? ' sale' : ' sales');
   if ($('#marketNews')) $('#marketNews').innerHTML = marketNews();
   const match = (p) => (filter.tier === '' || p.r === +filter.tier) && matchesCard(p, filter.query);
   const order = (a, b) => {
@@ -2951,7 +3001,7 @@ function drawMarket() {
     (page === 3 && bids.length ? '<h3>Winning bids</h3>' + grid(bids, 'list') + '<h3>My pets</h3>' : '') +
     (list.some(match)
       ? grid(list, page === 1 ? 'list' : page === 3 ? 'owned' : 'tracking')
-      : `<div class="emptyState">${icon(page === 2 ? 'Cosmic' : 'Shop', 58)}<h3>${list.length ? 'No matching pets' : empty[page]}</h3>${page === 1 || page === 2 ? btn('market:0', 'Browse tracker', 'sky sm') : ''}</div>`);
+      : `<div class="emptyState">${icon(page === 2 ? 'Cosmic' : 'Shop', 58)}<h3>${list.length ? 'No matching pets' : empty[page]}</h3>${!list.length && page === 1 ? '<small>Only hatched pack pets can be listed. Starters stay with their keeper.</small>' : ''}${page === 1 || page === 2 ? btn('market:0', 'Browse tracker', 'sky sm') : ''}</div>`);
 }
 function graph(p) {
   const { sales, start } = val(p);
@@ -3004,7 +3054,7 @@ function pricePage(id) {
    .reverse()
    .map(
      (s) =>
-       `<div class="row"><small>${fmt(s.t)} · #${pad(s.s)} · Lv. ${s.l} · ${s.kind}</small>${coin(s.price)}</div>`,
+       `<div class="row"><small>${fmt(s.t)} · #${pad(s.s)} · Lv. ${s.l} · ${s.kind}${s.seller ? '<br>Keeper #' + pad(s.seller) + ' → #' + pad(s.buyer) : ''}</small>${coin(s.price)}</div>`,
    )
    .join('')}
  </div>`,
@@ -3031,7 +3081,7 @@ function listing(id) {
     p.name,
     `<div class="stack">
  <div class="row">${balance(leading ? p.ask - p.high.price : canBid ? nextBid(p) : p.ask)}${btn('price:' + id, 'Price history', 'sky sm')}</div>
- <div class="deal">${transferCard(p, 'trade')}<div class="stack"><div><small>Seller</small><strong>${who(p)}</strong></div><div><small>Buy Now</small>${coin(p.ask)}</div>
+ <div class="deal">${transferCard(p, 'trade')}<div class="stack"><div><small>Seller</small>${btn('keeper:'+p.o, who(p), 'sky sm')}</div><div><small>Buy Now</small>${coin(p.ask)}</div>
  ${p.floor ? '<div><small>' + (leading ? 'Your leading bid' : p.high ? 'Current bid' : 'Starting bid') + '</small>' + coin(p.high?.price || p.floor) + '</div>' : ''}
  ${p.until ? timer(p.until, 'Ended') : 'Fixed price'}</div></div>
  ${mine ? btn('cancel:' + id, p.high ? 'Bid received' : 'Withdraw listing', 'wide', !!p.high) : btn('confirmBuy:' + id, 'Buy Now · ' + coin(p.ask), 'wide gold')}
@@ -3088,9 +3138,148 @@ function postCard(q, link = true) {
   return `<${tag} class="friendCard" ${link ? 'data-a="contact:' + q.i + '"' : ''}><div class="photo" style="background-image:url(/${islands[q.island || 0][1]}.png)">${drake(p.k, p.l, p.hat, false, true)}${unread(q.i) ? '<em class="unread">New chat</em>' : ''}${pending ? '<em>' + pending + ' offer' + (pending > 1 ? 's' : '') + '</em>' : ''}</div>
  <div class="friendName"><strong>${q.name}</strong><small>#${pad(q.i)}</small></div><div class="friendData">${icon('Paw', 20)} ${group.length} ${badgeOf(trophyTotal(q), 25)} ${num(trophyTotal(q))} ${q.island != null ? islands[q.island][0] : ''}</div></${tag}>`;
 }
+// Search the in-game directory by permanent keeper number or public name.
+// Reuse the server snapshot so guests, CPU opponents and login details never enter it.
+let directoryTerm = '',
+  directoryScope = 0,
+  directoryPage = 0;
+function founderPanel() {
+  const eclipse = S.pets.filter((p) => p.n === -1 && p.k === darkStarter);
+  const left = Math.max(0, founderCap - S.founders);
+  return `<div class="founderMeter">
+    <div class="founderArt">${drake(darkStarter, 1, 0, false, true)}</div>
+    <div><div class="meterWord"><b>✦ Founders</b><span>${num(S.founders)} / ${num(founderCap)}</span></div>
+    <div class="founderTrack"><i style="width:${(100 * S.founders) / founderCap}%"></i></div>
+    <div class="meterWord"><span>${left ? num(left) + ' places left' : 'All places claimed'}</span><span>${num(eclipse.length)} Eclipse chosen</span></div></div>
+  </div>`;
+}
+function directory() {
+  const box = $('#keeperSearch'),
+    scope = $('#keeperScope');
+  const collections = new Map();
+  for (const p of S.pets) {
+    if (p.o <= 0) continue;
+    if (!collections.has(p.o)) collections.set(p.o, []);
+    collections.get(p.o).push(p);
+  }
+  const keepers = Object.values(S.people).map((q) => {
+    const items = collections.get(q.i) || [],
+      live = items.filter((p) => p.l);
+    const star = live.find((p) => p.id === q.portrait) || live[0];
+    return {
+      q,
+      star,
+      count: live.length,
+      incubating: items.length - live.length,
+      eclipse: items.some((p) => p.k === darkStarter),
+      listed: live.filter((p) => p.ask).length,
+    };
+  });
+  function draw() {
+    const term = directoryTerm.toLowerCase().trim();
+    const id = /^#?\d+$/.test(term) ? Number(term.replace('#', '')) : null;
+    const list = keepers
+      .filter(({ q, eclipse, listed }) => {
+        if (
+          (directoryScope === 1 && !q.founder) ||
+          (directoryScope === 2 && !eclipse) ||
+          (directoryScope === 3 && !listed)
+        )
+          return false;
+        return id !== null ? q.i === id : (q.name + ' #' + pad(q.i)).toLowerCase().includes(term);
+      })
+      .sort((a, b) => (directoryScope === 1 ? a.q.founder - b.q.founder : a.q.i - b.q.i));
+    const size = 12,
+      pages = Math.ceil(list.length / size);
+    directoryPage = Math.max(0, Math.min(directoryPage, pages - 1));
+    const start = size * directoryPage;
+    const nav =
+      pages > 1
+        ? `<div class="row">${btn('keeperPage:-1', 'Previous', 'sm', !directoryPage)}<small>${start + 1}–${Math.min(start + size, list.length)} of ${num(list.length)}</small>${btn('keeperPage:1', 'Next', 'sm', directoryPage + 1 >= pages)}</div>`
+        : '';
+    $('#foundKeepers').innerHTML = list.length
+      ? nav +
+        '<div class="keeperGrid">' +
+        list
+          .slice(start, start + size)
+          .map(({ q, star, count, listed, incubating }) => {
+            const mark =
+              q.i === U.i
+                ? 'You'
+                : U.friends.includes(q.i)
+                  ? 'Friend'
+                  : U.requests.includes(q.i)
+                    ? 'Request'
+                    : q.requested
+                      ? 'Sent'
+                      : '';
+            const hero = star ? drake(star.k, star.l, star.hat, false, true) : icon('Egg', 44);
+            return `<button class="keeperTile${q.i === U.i ? ' isMe' : ''}" data-a="keeper:${q.i}">
+        <span class="keeperArt">${hero}</span>
+        <span><span class="keeperTag">#${pad(q.i)}${mark ? ' · ' + mark : ''}</span>
+        <strong>${q.name}</strong>
+        <span class="keeperMeta">${star ? count + (count === 1 ? ' pet' : ' pets') + (listed ? ' · ' + listed + ' listed' : '') : incubating ? 'Hatching' : 'Choosing a starter'}</span></span>
+        ${q.founder ? `<span class="founderTag">✦ Founder #${pad(q.founder)}</span>` : ''}</button>`;
+          })
+          .join('') +
+        '</div>'
+      : '<p class="fine center">No keepers match this search.</p>';
+  }
+  box.value = directoryTerm;
+  scope.selectedIndex = directoryScope;
+  box.oninput = scope.onchange = () => {
+    directoryPage = 0;
+    directoryTerm = box.value;
+    directoryScope = scope.selectedIndex;
+    draw();
+  };
+  draw();
+}
+function keeperCard(i) {
+  const q = S.people[i];
+  if (!q) return friends(1);
+  const group = S.pets.filter((p) => p.o === i),
+    live = group.filter((p) => p.l);
+  const star = live.find((p) => p.id === q.portrait) || live[0];
+  const listed = live.filter((p) => p.ask);
+  const action =
+    i === U.i
+      ? btn('profile', 'My passport', 'teal wide')
+      : q.starting
+        ? '<small class="center">Friend requests open after their first hatch.</small>'
+        : U.friends.includes(i)
+          ? btn('contact:' + i, 'Visit, chat & trade', 'teal wide')
+          : U.requests.includes(i)
+            ? btn('answer:' + i + ':1', 'Accept friend request', 'gold wide')
+            : q.requested
+              ? btn('removeFriend:' + i, 'Cancel request', 'wide')
+              : btn('friend:' + i, 'Add friend', 'teal wide');
+  panel(
+    'keeper',
+    'Keeper #' + pad(i),
+    `<div class="stack">
+    <div class="passport publicKeeper"><div class="avatarStamp">${star ? drake(star.k, star.l, star.hat) : icon('Egg', 60)}</div>
+    <div><h2>${q.name}</h2>${q.founder ? '<b>✦ Founder #' + pad(q.founder) + '</b>' : ''}<div class="keeperRank">${badgeOf(trophyTotal(q), 28)} ${num(trophyTotal(q))} trophies</div></div></div>
+    ${action}
+    ${listed.length ? '<h3>On the market</h3>' + listed.map((p) => petRow(p, 'listing:' + p.id, coin(p.ask))).join('') : ''}
+    <h3>Collection · ${live.length} hatched · ${group.length - live.length} eggs</h3>
+    ${
+      group
+        .map((p) =>
+          p.l
+            ? petRow(p, 'record:' + p.id, age(p))
+            : `<button class="item" data-a="record:${p.id}">${icon('Egg', 36)}<div><strong>${dragons[p.k].name} egg</strong><small>${serial(p)}</small></div><span class="end">Incubating</span></button>`,
+        )
+        .join('') || '<p class="fine">Choosing a starter</p>'
+    }
+    ${btn('friends:1', 'All keepers', 'sky wide')}</div>`,
+    'compact',
+    'friends:1',
+  );
+  currentRoute = 'keeper:' + i;
+}
 function friends(i = buddyPage) {
   buddyPage = i;
-  const people = Object.values(S.people).filter((q) => q.i !== U.i);
   const person = (q) =>
     U.friends.includes(q.i)
       ? postCard(q)
@@ -3103,7 +3292,7 @@ function friends(i = buddyPage) {
     'friends',
     'Friends',
     `<div class="stack">
- <div class="split">${btn('friends:0', 'My friends · ' + U.friends.length, i ? 'sm' : 'gold sm') + btn('friends:1', 'Find players', i ? 'gold sm' : 'sm')}</div>
+ <div class="split">${btn('friends:0', 'My friends · ' + U.friends.length, i ? 'sm' : 'gold sm') + btn('friends:1', 'All keepers · ' + num(Object.keys(S.people).length), i ? 'gold sm' : 'sm')}</div>
  ${
    i === 0
      ? (U.requests.length ? '<h3>Requests</h3>' + list(U.requests.map((j) => S.people[j])) : '') +
@@ -3114,25 +3303,15 @@ function friends(i = buddyPage) {
            : list([], 'Who lives next door?') +
              '<small class="center">Add a keeper to visit their island, chat and trade pets.</small>' +
              btn('friends:1', 'Find a friend', 'teal wide'))
-     : '<input type="search" aria-label="Find a keeper" id="keeperSearch" placeholder="Keeper name or number"><div id="foundKeepers"></div><small>Only keepers who have joined this game appear here.</small>'
+     : `${founderPanel()}<div class="keeperFilters"><input type="search" aria-label="Find a keeper" id="keeperSearch" placeholder="Name or keeper #">
+        <select id="keeperScope" aria-label="Filter keepers"><option>Everyone</option><option>Founders</option><option>Eclipse</option><option>Selling</option></select></div>
+        <div id="foundKeepers"></div>
+        <small>Keeper numbers follow arrival order. The first 1,000 to choose a starter earn a founder number. Only those who pick Eclipse receive an Eclipse serial.</small>`
  }
  <div class="row"><b>${U.name} · #${pad(U.i)}</b>${btn('profile', 'My passport', 'sm')}</div></div>`,
-    'friendsPanel',
+    i ? 'friendsPanel directoryPanel' : 'friendsPanel',
   );
-  if (i) {
-    const box = $('#keeperSearch');
-    box.oninput = () => {
-      $('#foundKeepers').innerHTML = list(
-        people.filter((q) =>
-          /^#?\d+$/.test(box.value.trim())
-            ? q.i === Number(box.value.trim().replace('#', ''))
-            : (q.name + ' #' + pad(q.i)).toLowerCase().includes(box.value.trim().toLowerCase()),
-        ),
-        'No other keepers found',
-      );
-    };
-    box.oninput();
-  }
+  if (i) directory();
 }
 function contact(i) {
   if (!U.friends.includes(i)) return friends(0);
@@ -4108,6 +4287,13 @@ async function interact(a, n, v, b, c, d, e, el) {
       return;
     case 'reg':
       return registry(isNaN(n) ? S.release.n : n);
+    case 'serialPage': {
+      serialView.page += n;
+      const [, edition, species] = serialView.key.split(':');
+      ledger(+edition, +species);
+      $('#serialSearch').scrollIntoView({ block: 'nearest' });
+      return;
+    }
     case 'stock':
       return ledger(n, v);
     case 'market':
@@ -4140,7 +4326,16 @@ async function interact(a, n, v, b, c, d, e, el) {
     case 'dm':
       visiting = n;
       return chat(2);
+    case 'keeperPage':
+      directoryPage += n;
+      return directory();
+    case 'keeper':
+      return keeperCard(n);
     case 'friends':
+      if (restoreScroll == null) {
+        directoryScope = directoryPage = 0;
+        directoryTerm = '';
+      }
       return friends(n || 0);
     case 'friend':
       if (await move('friend', { k: n })) {

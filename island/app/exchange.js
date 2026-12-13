@@ -94,9 +94,9 @@ export function transfer(w, p, u, price, t, kind) {
   old.coins += price;
   old.recent.unshift([t, p.id, price]);
   old.recent = old.recent.slice(0, 20);
-  p.log.push([t, old.name + ' sold to ' + u.name + ' for ' + price + ' coins']);
+  p.log.push([t, old.name + ' sold to ' + u.name + ' for ' + price + ' coins', old.i, u.i]);
   const sales = (w.sales[keyOf(p)] ??= []);
-  sales.push({ t, id: p.id, price, l: p.l, s: p.s, kind });
+  sales.push({ t, id: p.id, price, l: p.l, s: p.s, kind, seller: old.i, buyer: u.i });
   notify(old, p.name + ' sold for ' + price + ' coins');
   notify(u, p.name + ' joined your island · ' + price + ' coins');
   p.o = u.i;

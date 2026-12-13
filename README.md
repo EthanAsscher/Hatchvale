@@ -9,8 +9,18 @@ Pick a starter, raise pets on your island and try 16 adventures. Signed-in keepe
 - Create a keeper with a private username and password. The minimum is four characters. Use a longer, unique password for a collection you want to keep.
 - Email is optional. Sign in with your username or linked email and the same password. Use **Keeper passport → Email sign-in** to add, replace or remove an address. Each address can be linked to one account.
 - Save your password in a password manager. Email is a login name only. The game does not send password resets. If you saved a code from the earlier web beta, you can [redeem it once](https://hatchvale.vercel.app/account?recover=1).
-- Choose a starter and wait for the egg to hatch. The first 1,000 keepers can choose Eclipse. Tap the pet to interact or visit Adventures to play.
+- Choose a starter and wait for the egg to hatch. The first 1,000 confirmed starter choices can include Eclipse. Tap the pet to interact or visit Adventures to play.
 - The web beta starts with a separate world. Earlier hosted saves remain separate. All currency in this version is in-game. There is no payment or cash-out flow.
+
+## Playing together
+
+- In **Friends → All keepers**, look up a public name or permanent keeper number. The number follows the order in which accounts first open their islands. A rename never changes it. People still choosing or hatching are visible. Add friends after they hatch to visit their islands, chat and trade.
+- **Adventures → Multiplayer** has 15 two-player games and Egg Splash for two or four. Choose the same game, then use **Host room** and **Join** with the six-character code for a duel. Quick match can start a CPU match if nobody joins. Online duels are friendlies. Sky Cup is a separate daily competition.
+- **Market → Listings** shows real offers for hatched pack pets. A winning bid reserves coins and a slot. Buy Now deducts any winning bid you already paid. The tracker uses estimates until a sale is recorded.
+- **Market → Registry** shows each edition. Choose a species and search for a serial or keeper name. An egg is reserved at purchase and joins circulation after it hatches. Listed pets remain in circulation. Expired eggs and retired pets never return to the available pool.
+- Keeper numbers, founder places and Eclipse serials are separate sequences. Choosing any starter claims one of the first 1,000 founder places while available. Only an Eclipse choice adds an Eclipse serial. New handovers retain keeper numbers in history. Older text-only records retain the original names.
+
+The hosted [community totals](https://hatchvale.vercel.app/api/census) show the last saved stock and circulation counts. This read-only summary is briefly cached and never claims a keeper number or advances the island clock. It excludes guest practice and the private test island.
 
 ## Run locally
 

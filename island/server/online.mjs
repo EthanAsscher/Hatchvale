@@ -1,3 +1,4 @@
+import { census } from './census.mjs';
 import pg from 'pg';
 import { authentication, Fault, limiter } from './auth.mjs';
 import { initialise } from './postgres.mjs';
@@ -56,11 +57,12 @@ export async function handle(req, res, path, connect = configure) {
   res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const status = path === 'status';
+  const read = status || path === 'census';
   try {
-    if ((status && req.method !== 'GET') || (!status && req.method !== 'POST'))
+    if (req.method !== (read ? 'GET' : 'POST'))
       return reply(405, { error: 'Unsupported method.' });
     if (
-      !status &&
+      !read &&
       (req.headers.origin !== 'https://' + req.headers.host ||
         req.headers['x-hatchvale'] !== 'play' ||
         req.headers['content-type']?.split(';')[0] !== 'application/json')
@@ -72,6 +74,12 @@ export async function handle(req, res, path, connect = configure) {
       ready = undefined;
       throw e;
     }));
+    if (path === 'census') {
+      const totals = await census(db);
+      res.setHeader('Cache-Control', 'public, max-age=10');
+      res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=30');
+      return reply(200, totals);
+    }
     if (status) return reply(200, { signedIn: !!(await auth.current(req)), signup, webBeta: true });
     if (path === 'account') {
       const action = req.query.action;
