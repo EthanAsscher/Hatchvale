@@ -1,10 +1,11 @@
+import { searchScene, updateSearch, matchReveal } from './matchmaking.js';
 import { createGame, step, control, stepMs } from './arcade.js';
 import { renderer, backdrop } from './arcadeArt.js';
 import { adventurePet } from './poses.js';
 import { play, adventureMusic, countdown, buzz } from './sound.js';
 import { adventures, displayScore } from './adventures.js';
 import { makeRival } from './rival.js';
-import { compareRuns, difficulties } from './multiplayer.js';
+import { compareRuns, difficulties, invitation } from './multiplayer.js';
 import { connectDuel } from './duelLink.js';
 import { duelInput, seatKeys, inputLabels } from './duelInput.js';
 import { cueFor } from './crystal.js';
@@ -135,6 +136,11 @@ export function startDuel(options) {
     cancelAnimationFrame(frame);
     adventureMusic(-1);
     if (!banner) {
+      if (stage.classList.contains('matchSky')) {
+        stage.querySelector('.queueStatus').hidden = true;
+        stage.querySelector('.queueSeats').remove();
+        stage.querySelector('button').textContent = 'Back to lobby';
+      }
       stage.querySelector('h2').textContent = title;
       stage.querySelector('p').textContent = '';
       return;
@@ -153,6 +159,7 @@ export function startDuel(options) {
     );
   }
   function begin(seed, rival, delay, link = null) {
+    const arriving = stage?.matches('.matchSky, .duelWait');
     match?.abort();
     match = new AbortController();
     paused = done = false;
@@ -225,6 +232,7 @@ export function startDuel(options) {
     elapsed = -delay;
     last = performance.now();
     notice('Ready?', '', link ? 'Live match' : local ? 'Two players' : rival.name);
+    if (arriving) matchReveal(stage, [players[0], { ...rival, cpu: !link }], 0, Math.min(1050, delay - 650));
     adventureMusic(k);
     frame = requestAnimationFrame(tick);
     return sides[0].s;
@@ -476,38 +484,46 @@ export function startDuel(options) {
   listen(window, 'pagehide', () => stopLink?.(), lifetime);
   if (local || mode === 'cpu') soloRival();
   else {
-    stageView(`<section class="duelWait"><div class="duelMascot">${adventurePet(pet, k)}</div><b>${game.name}</b>
-    <h2>${mode === 'host' ? 'Invite a friend' : mode === 'join' ? 'Joining…' : 'Finding a rival…'}</h2>
-    <strong></strong>${mode === 'host' ? '<button type="button" class="btn sm sky" data-copy hidden>Copy code</button>' : ''}<p>${mode === 'quick' ? 'CPU takes the second seat after 8 seconds.' : 'Open the same adventure on another account.'}</p>
-    <button type="button" class="btn sm">Back to lobby</button></section>`);
-    stage = document.querySelector('.duelWait');
-    listen(stage.querySelector('button:last-child'), 'click', leave, lifetime);
-    const copy = stage.querySelector('[data-copy]');
-    if (copy)
+    stageView(
+      mode === 'quick'
+        ? searchScene(game.name, [{ pet }])
+        : `<section class="duelWait"><div class="duelMascot">${adventurePet(pet, k)}</div><b>${game.name}</b>
+    <h2>${mode === 'host' ? 'Invite a friend' : 'Joining…'}</h2>
+    <strong></strong>${mode === 'host' ? '<div class="inviteControls" hidden><button type="button" class="btn gold sm" data-copy="link">Copy invite link</button><button type="button" class="btn sm sky" data-copy="code">Copy code</button></div>' : ''}
+    <p>Connecting…</p>
+    <button data-cancel type="button" class="btn sm">Back to lobby</button></section>`,
+    );
+    stage = document.querySelector('.duelWait, .matchSky');
+    listen(stage.querySelector('[data-cancel]'), 'click', leave, lifetime);
+    for (const copy of stage.querySelectorAll('[data-copy]')) {
       listen(
         copy,
         'click',
         async () => {
-          const text = stage.querySelector('strong').textContent;
+          const code = stage.querySelector('strong').textContent;
+          const label = copy.textContent;
           try {
-            await navigator.clipboard.writeText(text);
+            await navigator.clipboard.writeText(copy.dataset.copy === 'link' ? invitation(k, code) : code);
             copy.textContent = 'Copied!';
+            setTimeout(() => (copy.textContent = label), 1500);
           } catch {
-            copy.textContent = text;
+            copy.textContent = code;
           }
         },
         lifetime,
       );
+    }
     stopLink = connectDuel({
       ...options,
       begin,
       fail: message,
       fallback: soloRival,
-      update: (text, code) => {
+      update: (text, code, remaining) => {
+        if (mode === 'quick' && remaining !== undefined) return updateSearch(stage, remaining);
         stage.querySelector('p').textContent = text;
         if (mode === 'host' && code) {
           stage.querySelector('strong').textContent = code;
-          copy.hidden = false;
+          stage.querySelector('.inviteControls').hidden = false;
         }
       },
     });

@@ -1,4 +1,5 @@
-import { fleet, resolveThrow, seat, turnTicks, validThrow } from './splash.js';
+import { searchMs } from './multiplayer.js';
+import { cpuThrow, fleet, resolveThrow, seat, turnTicks, validThrow } from './splash.js';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -12,6 +13,7 @@ function next(r, m, t) {
   const { b, duration } = resolveThrow(r.b, m);
   r.last = { before: r.b, move: m, at: t };
   r.b = b;
+  if (b.wins !== null) r.votes = r.players.flatMap((p, i) => (p.cpu ? [i] : []));
   r.ready = t + duration * 20;
   r.due = r.ready + turnTicks * 20;
   r.expires = t + waitMs;
@@ -34,7 +36,8 @@ function publicRoom(r, me, t) {
     bay: r.bay,
     now: t,
     searching: !!(r.quick && !r.b),
-    players: r.players.map(({ name, pet, left }) => ({ name, pet, left })),
+    searchUntil: r.searchUntil,
+    players: r.players.map(({ name, pet, left, cpu }) => ({ name, pet, left, cpu })),
     b: r.b,
     ready: r.ready,
     due: r.due,
@@ -62,11 +65,20 @@ export function roomAction(w, u, a, t) {
     return { i: u.i, key: a.key, name: u.name, pet: { k: p.k, l: p.l, hat: p.hat || 0 }, left: false };
   };
   let r;
-  if (a.kind === 'quick') {
+  const searching = a.kind === 'quick' || a.kind === 'crew';
+  if (searching) {
+    const size = a.kind === 'crew' ? 4 : 2;
     const own = Object.values(rooms).find((q) => q.players.some(mine));
     if (own) return { changed, room: publicRoom(own, own.players.findIndex(mine), t) };
-    const match = Object.values(rooms).find((q) => q.quick && !q.b && q.players[0].i !== u.i);
-    a = match ? { ...a, kind: 'join', code: match.code } : { ...a, kind: 'create', queue: true, size: 2 };
+    const match = Object.values(rooms).find(
+      (q) =>
+        q.quick &&
+        !q.b &&
+        q.size === size &&
+        (q.searchUntil || q.expires) > t &&
+        !q.players.some((p) => p.i === u.i),
+    );
+    a = match ? { ...a, kind: 'join', code: match.code } : { ...a, kind: 'create', queue: true, size };
   } else a = { ...a, queue: false };
   if (a.kind === 'create') {
     r = Object.values(rooms).find((q) => mine(q.players[0]) && !q.players[0].left);
@@ -90,7 +102,9 @@ export function roomAction(w, u, a, t) {
         last: null,
         votes: [],
         quick: a.queue === true,
-        expires: t + (a.queue ? 8000 : waitMs),
+        // Allow time for the clients' next poll after the matchmaking deadline.
+        ...(a.queue ? { searchUntil: t + searchMs } : {}),
+        expires: t + (a.queue ? searchMs + 30000 : waitMs),
       };
       changed = true;
     }
@@ -101,7 +115,9 @@ export function roomAction(w, u, a, t) {
   }
   let me = r.players.findIndex(mine);
   if (a.kind === 'join' && me < 0) {
-    requireThat(!r.quick || r.players[0].i !== u.i, 'Choose a different keeper.');
+    requireThat(!r.quick || searching, 'Use Find a player for public games.');
+    requireThat(!r.quick || !r.players.some((p) => p.i === u.i), 'Choose a different keeper.');
+    requireThat(!r.quick || (r.searchUntil || r.expires) > t, 'Search has ended.');
     requireThat(!r.b && r.players.length < r.size, 'Room already full.');
     r.players.push(player());
     me = r.players.length - 1;
@@ -109,13 +125,31 @@ export function roomAction(w, u, a, t) {
     changed = true;
   }
   requireThat(me >= 0 && !r.players[me].left, 'Your seat is no longer active.');
-  while (active(r) && t >= r.due) {
-    next(r, null, r.due);
+  // Preserve the humans who joined a public crew. Only fill vacant seats.
+  // The server plays these turns so all browsers see the same CPU decisions.
+  if (r.quick && !r.b && t >= r.searchUntil && a.kind !== 'leave') {
+    while (r.players.length < r.size) {
+      const i = r.players.length;
+      r.players.push({
+        cpu: true,
+        name: ['', 'CPU Pip', 'CPU Moss', 'CPU Nova'][i],
+        pet: { k: [0, 25, 22, 20][i], l: 15, hat: 0 },
+        left: false,
+      });
+    }
+    start(r, t);
+    changed = true;
+  }
+  while (active(r)) {
+    const bot = r.players[seat(r.b)].cpu;
+    const at = bot ? r.ready + 1360 : r.due;
+    if (t < at) break;
+    next(r, bot ? cpuThrow(r.b, 1) : null, at);
     changed = true;
   }
   if (a.kind === 'leave') {
     if (!r.b) {
-      if (!me) delete rooms[r.code];
+      if (!me && (!r.quick || r.players.length === 1)) delete rooms[r.code];
       else r.players.splice(me, 1);
     } else {
       r.players[me].left = true;
@@ -125,7 +159,7 @@ export function roomAction(w, u, a, t) {
         r.ready = t;
         r.last = null;
       }
-      if (r.players.every((p) => p.left)) delete rooms[r.code];
+      if (r.players.every((p) => p.left || p.cpu)) delete rooms[r.code];
     }
     return { changed: true, room: null };
   }

@@ -1,3 +1,4 @@
+import { readInvite } from '/app/multiplayer.js';
 import { logo } from '/app/wordmark.js';
 import { dragons } from '/app/catalog.js';
 import { audio, play, unlock, buzz, toggle } from '/app/sound.js';
@@ -42,7 +43,7 @@ for (const key of ['pointerup', 'keydown', 'touchend', 'click']) {
   );
 }
 async function enter() {
-  history.replaceState(null, '', where);
+  history.replaceState(null, '', where + (readInvite(location.hash) ? location.hash : ''));
   play('open');
   game.innerHTML = '<div class="loader"><img src="/favicon.svg" alt="Opening your island"></div>';
   try {

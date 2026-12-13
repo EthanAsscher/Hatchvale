@@ -807,6 +807,16 @@ export function countdown(n) {
 }
 export function play(k = 'tap', up = 0) {
   if (!ctx || !audio.fx || !audio.fxLevel || document.hidden) return;
+  if (k === 'searchPing') {
+    const pitch = up > 3 ? 69 : 76 - up;
+    tone(pitch, 0.22, 0.044, 0, 'sine', fx, 0.004, 1);
+    return tone(pitch + 12, 0.18, 0.02, 0.085);
+  }
+  if (k === 'matchFound') {
+    shaker(0, 0.24, 3700, 0.05, fx);
+    return [62, 69, 74, 78, 81].forEach((pitch,i) =>
+      tone(pitch, 0.29, 0.07, i * 0.049, 'triangle'));
+  }
   if (k === 'notice') {
     tone(74, 0.16, 0.074);
     return tone(81, 0.25, 0.055, 0.08);

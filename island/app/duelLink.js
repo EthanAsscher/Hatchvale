@@ -75,6 +75,7 @@ export function connectDuel({ k, mode, keeper, pet, code, update, begin, fail, f
       update(
         mode === 'quick' ? 'Searching · CPU in ' + sec + 's' : 'Waiting for a friend · ' + sec + 's',
         code,
+        res.expires - res.now,
       );
     } else {
       ack = res.ack;

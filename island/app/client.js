@@ -85,7 +85,7 @@ import { raceTime, medal, sledVersion } from './sled.js';
 import { skills, stars, skillTotal, totalStars, starCount, skillList, nextTip } from './skillStars.js';
 import { isExpedition } from './expeditions.js';
 import { adventures, games, displayScore, recordKey, activeAdventures, pickupGame } from './adventures.js';
-import { difficulties, multiplayerGames, skyGame, skyTrophies } from './multiplayer.js';
+import { difficulties, multiplayerGames, readInvite, searchMs, skyGame, skyTrophies } from './multiplayer.js';
 import { startDuel } from './duelPlay.js';
 import { adventurePet } from './poses.js';
 import { fishList, tiers as fishTiers } from './fishing.js';
@@ -875,6 +875,7 @@ export async function start() {
     home();
     pendingSave = loadReplay(saveKey(U.i, testIsland), U);
     if (pendingSave) retryPanel(true);
+    else openInvitation();
   } else if (ok) showWelcome();
   if (!ok && modal !== 'login' && modal !== 'maintenance')
     panel(
@@ -894,6 +895,7 @@ export async function start() {
   } catch {
     /* Periodic refresh also works in browsers without channels. */
   }
+  window.addEventListener('hashchange', openInvitation);
   setInterval(tick, 500);
   setInterval(refresh, 3500);
   document.addEventListener('visibilitychange', () => {
@@ -1227,6 +1229,7 @@ async function act(e) {
       close();
       home();
       play('chirp');
+      if (openInvitation()) return;
       if (owned().length === 1) toast('Tap your pet to play together, or pick an adventure!');
       return;
     default:
@@ -2004,10 +2007,19 @@ function multiplayerShelf(p) {
 }
 let cpuLevel = 1,
   guestPet = 0;
-function multiplayerPreview(k) {
+function openInvitation() {
+  const invite = readInvite(location.hash);
+  if (!invite || !U?.started || S.test || ride || U.run || locked || busy) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  group = 'Multiplayer';
+  nextRoute = 'modePreview:' + invite.k;
+  multiplayerPreview(invite.k, invite);
+  return true;
+}
+function multiplayerPreview(k, invite) {
   const m = multiplayerGames.find((item) => item.k === k);
   if (!m || U.run) return work();
-  if (k === 16) return openSplash(adventureRider()?.id, 1);
+  if (k === 16) return openSplash(adventureRider()?.id, 1, null, invite);
   const p = adventureRider();
   if (!p) return toast('Choose an available pet to play.');
   const roster = pets().filter((q) => !q.ask);
@@ -2017,6 +2029,8 @@ function multiplayerPreview(k) {
     i,
   ) => `<button class="duelPick" data-a="duelPet:${k}:${i}" ${roster.length === 1 ? 'disabled' : ''}>
     ${circle(q.k)}<span><small>${i ? 'Local P2' : 'Your pet'}</small>${escapeText(q.name)}</span>${roster.length > 1 ? '›' : ''}</button>`;
+  const friendOpen = invite || $('.friendRoom')?.open;
+  const roomCode = invite?.code || $('.friendRoom input')?.value.toUpperCase().replace(/[^A-Z2-9]/g, '') || '';
   const playMode = (mode, label, style = 'sm') => btn('duel:' + k + ':' + mode, label, style);
   panel(
     'modePreview',
@@ -2030,9 +2044,13 @@ function multiplayerPreview(k) {
       S.test
         ? '<span class="mpStatus">Admin · Offline matches</span>'
         : `
-    ${playMode('quick', icon('Friends', 24) + ' Quick match', 'gold wide')}
-    <small>Find a keeper or face the CPU after 8s</small>
-    <div class="duelRow">${playMode('host', 'Host room', 'sky sm')}<input aria-label="Room code" maxlength="6" autocomplete="off" placeholder="Code">${playMode('join', 'Join', 'sm sky')}</div>`
+    ${playMode('quick', icon('Cosmic', 25) + ' Find a player', 'gold wide')}
+    <small>Play the CPU if nobody joins in ${searchMs / 1000} seconds</small>
+    <details class="friendRoom" ${friendOpen?'open':''}>
+      <summary class="btn sky wide">${icon('Friends',25)} Play a friend</summary>
+      <small>${roomCode?'Invitation ready · Tap Join to play':'Host a private room or enter a friend’s code'}</small>
+      <div class="duelRow">${playMode('host', 'Host room', 'sky sm')}<input aria-label="Room code" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="Code" value="${roomCode}">${playMode('join', 'Join', 'sm gold')}</div>
+    </details>`
     }
     <div class="duelLevels" aria-label="CPU difficulty">${difficulties.map((level, i) => `<button data-a="duelLevel:${k}:${i}" aria-pressed="${cpuLevel === i}">${level}</button>`).join('')}</div>
     ${playMode('cpu', 'Play vs CPU', 'teal wide')}
@@ -2246,7 +2264,7 @@ function recap(row) {
   };
   return `<small>${row.loot}/24 coins · ${metrics[row.k]}</small>`;
 }
-function openSplash(id, mode = 0, run = null) {
+function openSplash(id, mode = 0, run = null, invite = null) {
   if (ride) return;
   if (S.test && mode === 1) {
     mode = 0;
@@ -2261,6 +2279,7 @@ function openSplash(id, mode = 0, run = null) {
   $('#overlay').innerHTML = '';
   ride = splashPlay({
     stageView,
+    invite,
     keeper: U.i,
     pets: roster,
     id,
@@ -3906,7 +3925,7 @@ function cup(chosen = selected) {
     'Sky Cup',
     `<div class="dailyCup">
     <div class="cupCourse">
-      <div class="cupPic">${sceneCard(k, p, true)}<strong>${icon('Trophy', 22)} Today’s event</strong></div>
+      <div class="cupPic">${sceneCard(k, p, true)}<strong>${icon('Trophy', 22)} Daily event</strong></div>
       <h2>${games[k]}</h2>
       <small>${a.control} · ${keyboardTips[a.input]}</small>
       <p>${a.help}</p>
@@ -3918,7 +3937,7 @@ function cup(chosen = selected) {
       <div class="split">${btn('parade', 'Pet Parade' + (U.mail.length ? ' •' : ''), 'gold sm') + btn('board:1', 'Leagues', 'sky sm')}</div>
       ${last ? `<small>Last Cup · ${games[last.game]} · #${last.place} of ${last.total} · +${last.trophies} trophies</small>` : ''}
       <h3>${U.sky ? 'Your rank · #' + rankSky() : 'Daily standings'}</h3>
-      <small>Everyone plays the same course. Your best score counts. Unlimited tries, no coin runs used.</small>
+      <small>A different game each day. Play the same course as everyone else. Your best score counts, with unlimited tries.</small>
       <div class="rows">${S.skyRanks.map((r) => `<div class="flyRow ${r.i === U.i ? 'isMe' : ''}"><b class="skyPosition skyPosition${r.place}">#${r.place}</b>${circle(r.pet)}<div><b>${S.people[r.i]?.name || 'Keeper'}</b><small>${displayScore(k, r.score)}</small></div><strong>${icon('Trophy', 20)} ${skyTrophies(r.place)}</strong></div>`).join('') || `<div class="firstCup">${badgeOf(trophyTotal(U), 70)}<b>Set the first score</b></div>`}</div>
       <small>Trophies at midnight UTC · Ties share a place.</small>
       <div class="cupPayout">${['1st', '2nd', '3rd', '4–10', '11–25', '26+'].map((t, i) => `<div>${t}<b>+${skyTrophies([1, 2, 3, 4, 11, 26][i])}</b></div>`).join('')}</div>
@@ -3931,7 +3950,7 @@ function cup(chosen = selected) {
 function duel(k, mode) {
   const pet = adventureRider();
   if (ride || !pet || U.run) return work();
-  const code = $('.duelLobby input')?.value.trim().toUpperCase();
+  const code = mode === 'join' ? $('.duelLobby input')?.value.trim().toUpperCase() : '';
   if (mode === 'join' && !/^[A-Z2-9]{6}$/.test(code)) return toast('Enter the six-character room code.');
   const roster = pets().filter((q) => !q.ask);
   const other = roster.find((q) => q.id === guestPet) || roster.find((q) => q !== pet) || pet;
@@ -3969,6 +3988,7 @@ function parade(chosen = selected) {
     'parade',
     'Pet Parade',
     `<div class="stack">
+ <small class="center">Daily judging · Choose one pet to compete for coins. Sky Cup awards trophies separately.</small>
  ${m ? '<div class="row prize"><h3>Finished #' + m.pos + ' of ' + m.outOf + (m.trophies ? ' · +' + m.trophies + ' trophies' : '') + '</h3>' + btn('prize:' + m.d, 'Collect ' + coin(m.amount), 'gold sm') + '</div>' : ''}
  <div class="skyArena"><div class="cupTitle">${icon('Trophy', 49)}<div><h2>${u ? 'Rank #' + rank(u.score) + ' of ' + S.ranks.length : el + ' Parade'}</h2><b>${u ? u.score + ' points' : el + ' pets +110'}</b><small>Results in ${timer((S.round + 1) * day)}</small><button class="careerBadge" data-a="board:1">${trophyLine()}</button></div></div><div class="wingmate">${drake(p.k, u?.level ?? p.l, u?.hat ?? p.hat)}</div></div>
  ${

@@ -1,5 +1,5 @@
 import { loadGame } from './store.js';
-import { duelGames } from './multiplayer.js';
+import { duelGames, searchMs } from './multiplayer.js';
 import { createGame, control, replayResult, stepMs } from './arcade.js';
 
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -93,7 +93,7 @@ async function enter(db, uid, b, t) {
         b.k,
         random(),
         +quick,
-        t + (quick ? 8000 : 180000),
+        t + (quick ? searchMs : 180000),
         uid,
         seat,
         uid,

@@ -35,6 +35,15 @@ export const multiplayerGames = [
   [13, 'Altitude race', 'Steer through the fuel stars and boost through hazards. Highest altitude wins.'],
   [14, 'Deep dive', 'Chase air bubbles and use sonar to go deeper than your rival.'],
 ].map(([k, mode, rules]) => ({ k, mode, rules, players: k === 16 ? '2 or 4' : '2' }));
+export const searchMs = 8000;
+export function invitation(k, code, size = 2) {
+  return location.origin + '/#play=' + k + '-' + size + '-' + code;
+}
+export function readInvite(hash) {
+  const m = /^#play=(\d{1,2})-([24])-([A-Z2-9]{6})$/.exec(hash);
+  if (!m || !multiplayerGames.some(({ k }) => k === +m[1]) || (+m[2] === 4 && +m[1] !== 16)) return null;
+  return { k: +m[1], size: +m[2], code: m[3] };
+}
 export const duelGames = multiplayerGames.filter((m) => m.k !== 16).map((m) => m.k);
 export const difficulties = ['Chill', 'Sport', 'Expert'];
 // Scores for both races already include a finish-time bonus. Break rounding ties by frame.

@@ -1,3 +1,5 @@
+import { searchMs, invitation } from './multiplayer.js';
+import { searchScene, updateSearch, matchReveal } from './matchmaking.js';
 import { testIsland } from './cloud.js';
 import { protocol } from './protocol.js';
 import { createGame, step, control } from './arcade.js';
@@ -73,6 +75,7 @@ export function splashPlay({
   id,
   mode = 0,
   visitor = false,
+  invite = null,
   run,
   mastered,
   best,
@@ -95,7 +98,8 @@ export function splashPlay({
     ),
     cpu = run?.cpu ?? 1,
     bay = run?.bay ?? 0,
-    size = 2,
+    size = invite?.size || 2,
+    friendRoom = !!invite,
     other = 25;
   let screen = 'lobby',
     frozen = false,
@@ -190,10 +194,16 @@ export function splashPlay({
           : `<div class="esSelect">${options('size', ['1 vs 1', '2 vs 2'], +(size === 4))}</div>
         ${
           mode === 1
-            ? `<div class="esStack">${size === 2 ? button('quick', 'Quick match', 'esGold') : ''}${button('host', 'Create room', size === 2 ? 'esSmall' : 'esGold')}
-          <div class="esJoin"><input aria-label="Room code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Room code">${button('join', 'Join', 'esAqua')}</div>
-          ${saved ? button('rejoin', 'Rejoin ' + esc(saved.code), 'esSmall') : ''}</div>
-          <small>${size === 2 ? 'Quick match switches to CPU practice after 8s.' : 'Share a code with your crew.'}</small>`
+            ? `<div class="esStack">${
+                friendRoom
+                  ? button('host', 'Host room', 'esGold') +
+                    `<div class="esJoin"><input aria-label="Room code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Room code" value="${invite?.code || ''}">${button('join', 'Join', 'esAqua')}</div>` +
+                    button('friendRoom', '‹ Back to online', 'esSmall')
+                  : button('quick', 'Find a player', 'esGold') +
+                    button('friendRoom', 'Play a friend', 'esAqua') +
+                    (saved ? button('rejoin', 'Rejoin ' + esc(saved.code), 'esSmall') : '')
+              }</div>
+          <small>${friendRoom ? 'Share the link or enter a friend’s code.' : `CPU fills open spots after ${searchMs / 1000} seconds.`}</small>`
             : `<div class="esPicker">${button('guestPrev', '‹', 'esArrow')}${badge(guest(other).pet)}<span>Player 2<small>${esc(dragons[other].name)}</small></span>${button('guestNext', '›', 'esArrow')}</div>
           ${button('shared', 'Start local match', 'esGold')}<small>Pass this device after each turn.</small>`
         }`
@@ -247,11 +257,21 @@ export function splashPlay({
   }
   function waiting() {
     screen = 'waiting';
+    if (room.searching) {
+      root.innerHTML = searchScene(
+        'Egg Splash · ' + format(room.size),
+        room.players,
+        room.size,
+        room.me,
+        button('leave', 'Cancel', 'esSmall'),
+      );
+      return;
+    }
     root.innerHTML = `<div class="esPanel esWaiting"><h2>${format(room.size)} · ${bays[room.bay]}</h2>
-  ${room.searching ? '<strong>Finding a rival…</strong>' : `<small>Send your crew this room code</small><strong class="esCode">${room.code}</strong>`}
+  <small>Invite friends by link or room code</small><strong class="esCode">${room.code}</strong>
   <div class="esCrew">${Array.from({ length: room.size }, (_, i) => `<span>${room.players[i] ? badge(room.players[i].pet) : '<b>?</b>'}${room.players[i] ? esc(room.players[i].name) : 'Waiting…'}</span>`).join('')}</div>
-  <small class="esNetwork">${room.searching ? 'CPU practice in 8s if no keeper joins' : room.players.length + ' / ' + room.size + ' ready · Starts when full'}</small>
-  <div class="esRow">${button('leave', 'Leave room', 'esSmall')}${room.searching ? '' : button('copy', 'Copy code', 'esGold')}</div></div>`;
+  <small class="esNetwork">${room.players.length + ' / ' + room.size + ' ready · Starts when full'}</small>
+  <div class="esRow">${button('leave', 'Leave room', 'esSmall')}${button('copy', 'Copy code', 'esAqua')}${button('invite', 'Copy invite link', 'esGold')}</div></div>`;
   }
   function accept(r) {
     const old = room;
@@ -262,11 +282,18 @@ export function splashPlay({
     credentials.code = r.code;
     saveSeat(credentials);
     if (!r.b) {
-      if (screen !== 'waiting' || old?.players.length !== r.players.length || old?.me !== r.me) waiting();
+      if (
+        screen !== 'waiting' ||
+        old?.me !== r.me ||
+        JSON.stringify(old.players) !== JSON.stringify(r.players)
+      )
+        waiting();
+      if (r.searching) updateSearch(root, r.searchUntil - r.now, r.players.length, r.size);
       return;
     }
     if (!old?.b || old.game !== r.game) {
       mount(r.players);
+      if (!old?.b) matchReveal(root, r.players, r.me, Math.min(980, r.ready - r.now - 190));
     } else if (
       screen === 'end' &&
       (r.votes.length !== old.votes.length || r.players.some((p, i) => !!p.left !== !!old.players[i]?.left))
@@ -306,15 +333,6 @@ export function splashPlay({
       if (!alive || sequence !== requestId) return;
       if (!res.ok) {
         if (res.status >= 500) throw Error();
-        if (poll && room?.searching && /expired/.test(data.error)) {
-          saveSeat(null);
-          room = null;
-          mode = 0;
-          lobby();
-          toast('No rival found · CPU practice');
-          await solo(true);
-          return;
-        }
         if (/expired|no longer active/.test(data.error)) {
           saveSeat(null);
           lobby();
@@ -360,7 +378,11 @@ export function splashPlay({
     const code = kind === 'join' ? get('input').value.trim().toUpperCase() : '';
     if (kind === 'join' && !/^[A-Z2-9]{6}$/.test(code)) return toast('Enter a six-character room code.');
     credentials = { key: token(), code };
-    network(kind === 'quick' ? 'quick' : kind === 'join' ? 'join' : 'create', { pet: pet().id, bay, size });
+    network(kind === 'quick' ? (size === 4 ? 'crew' : 'quick') : kind === 'join' ? 'join' : 'create', {
+      pet: pet().id,
+      bay,
+      size,
+    });
   }
   function mount(crew) {
     screen = 'battle';
@@ -533,7 +555,7 @@ export function splashPlay({
               ? 'Player ' + (active + 1)
               : st.mine
                 ? 'Your turn'
-                : mode === 0
+                : mode === 0 || players[active]?.cpu
                   ? 'CPU aiming…'
                   : 'Their turn';
       get('.esTurn').textContent = reconnecting ? 'Reconnecting…' : text;
@@ -546,7 +568,9 @@ export function splashPlay({
           : 'Turn skipped'
         : !can
           ? mode === 1
-            ? 'Room ' + room.code
+            ? room.players.some((p) => p.cpu)
+              ? 'CPU match'
+              : 'Room ' + room.code
             : 'Watch the wind'
           : aim.egg === 0 && b.turn < 2
             ? 'Drag to aim · Tap Throw'
@@ -707,7 +731,12 @@ export function splashPlay({
         if (testIsland && v === 1) return toast('Online rooms are only available on your live island.');
         mode = v;
         break;
+      case 'friendRoom':
+        friendRoom = !friendRoom;
+        invite = null;
+        break;
       case 'size':
+        invite = null;
         size = v ? 4 : 2;
         break;
       case 'next':
@@ -738,7 +767,8 @@ export function splashPlay({
       case 'leave':
         return exitRoom();
       case 'copy':
-        return copyRoom();
+      case 'invite':
+        return copyRoom(key === 'invite');
       case 'again':
         if (room) return network('again', { game: room.game });
         bay = (bay + 1) % 3;
@@ -757,12 +787,13 @@ export function splashPlay({
     }
     lobby();
   }
-  async function copyRoom() {
+  async function copyRoom(link) {
+    const { code, size } = room;
     try {
-      await navigator.clipboard.writeText(room.code);
-      toast('Room code copied');
+      await navigator.clipboard.writeText(link ? invitation(16, code, size) : code);
+      toast(link ? 'Invite link copied' : 'Room code copied');
     } catch {
-      toast('Room code · ' + room.code);
+      toast('Room code · ' + code);
     }
   }
   listen(root, 'click', click);

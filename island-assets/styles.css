@@ -13511,3 +13511,125 @@ button.islandProp:is(:hover, :focus-visible) svg {
   .directoryPanel .keeperMeta {display:none}
   .directoryPanel #foundKeepers>.row {margin-bottom:5px}
 }
+
+
+/* A flight above the floating island between the lobby and the countdown. */
+#theatre:has(.matchSky) {padding:0;overflow:hidden}
+.matchSky {
+  position:fixed; inset:0; isolation:isolate; z-index:40;
+  overflow:hidden; display:grid; place-items:center; width:100vw; height:100dvh;
+  --q:min(1vw,1.47dvh,12px); --navy:#202150;
+  color:white; text-align:center; font-family:Lilita,sans-serif;
+  background:linear-gradient(#2b51c1,#22c3ff 52%,#fffadf);
+}
+.matchSky .queueSky {
+  position:absolute; inset:0; z-index:-2; overflow:hidden;
+  background:linear-gradient(#141a786e,#034daa20 60%,#7be2ff6e),url(/sky.png) center 9% / max(160vw,230vh) auto;
+}
+.queueSky:before {
+  content:''; position:absolute; inset:-105vmax; opacity:.16;
+  background:repeating-conic-gradient(#fff9ca 0deg 10deg,transparent 10deg 23deg);
+  animation:queueRays 72s linear infinite;
+}
+.queueSky:after {
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(ellipse at center,#0877bc99,transparent 85%);
+}
+.queueBank {
+  position:absolute; width:53vw; height:21dvh; border-radius:50%; background:#d6f4ff;
+  box-shadow:inset -1vw 1.5vw white,0 -3px 3px #ffffff44,0 4px 12px #2850b838;
+  animation:queueDrift 6s ease-in-out infinite alternate;
+}
+.queueBank:before,.queueBank:after {
+ content:''; position:absolute;width:50%;aspect-ratio:1.4;border-radius:50%;
+ left:8%;bottom:17%;background:linear-gradient(#fff,#d6f4ff 80%);
+}
+.queueBank:after{left:40%;bottom:6%;width:43%}
+.queueBank0 {left:-20vw; bottom:-10vh}
+.queueBank1 {right:-19vw;bottom:-11vh;animation-delay:-4s}
+.queueBank2 {right:-33vw;top:6%;opacity:.73;animation-delay:-2s}
+.queueBank3 {left:-33vw;top:12%;opacity:.82;animation-delay:-5s}
+.queueBank4,.queueBank5 {height:70dvh;width:85vw;bottom:0;background:#f4fbff;animation:cloudBreak .72s cubic-bezier(.4,0,.12,1) both;z-index:2}
+.queueBank4 {right:49%}
+.queueBank5 {left:49%;--out:110%}
+.queueBoard {display:grid;justify-items:center;align-content:center;gap:calc(1.6 * var(--q));width:100%;animation:queueEnter .38s ease-out both}
+.queueGame {font:900 clamp(13px,calc(2.05 * var(--q)),25px) Nun;letter-spacing:.06em;color:#fff8c9;background:#142561cc;border:2px solid #baf0ff;border-radius:40px;padding:.15em 1em;text-shadow:0 2px #101450}
+.matchSky h2,.queueVS {
+ font:calc(6.2 * var(--q))/.98 Lilita; margin:0; color:white; text-shadow:0 .088em var(--navy),0 .15em .12em #14316d6b;
+ -webkit-text-stroke:.12em var(--navy);paint-order:stroke fill;transform:rotate(-2deg);
+}
+.queueSeats,.queueSide {display:flex;align-items:center;justify-content:center;gap:calc(2.5 * var(--q))}
+.queueSeats {margin-block:calc(1.8 * var(--q))}
+.queueSeat {display:grid;place-items:center;position:relative;--disc:calc(19 * var(--q));width:var(--disc)}
+.queueOrb {
+  display:grid;place-items:center;width:var(--disc);height:var(--disc);
+  border-radius:50%;border:calc(.68 * var(--q)) solid white;
+  outline:calc(.48 * var(--q)) solid var(--navy);
+  background:radial-gradient(circle at top,#bbfff6,#19ccff 55%,#1574db);
+  box-shadow:0 calc(1.25 * var(--q)) var(--navy),inset 0 -1.5em #1a41b32b;
+}
+.queueSide:last-child .queueOrb {background:radial-gradient(circle at top,#ffe7b4,#ff967a 55%,#ed4274)}
+.queueOrb .drake {width:95%;height:auto;animation:queueFloat 1.85s ease-in-out infinite alternate;filter:drop-shadow(0 5px 1px #1e317466)}
+.queueLens {width:67%;animation:queueLook 1.75s ease-in-out infinite}
+.queueLens svg {width:100%;display:block}
+.queueSeat>span {
+  background:var(--navy);border:2px solid white;color:#fff; border-radius:2em; font:calc(2.2 * var(--q))/1.1 Lilita;
+  min-width:82%;padding:.26em .5em;max-width:122%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;
+  position:relative; margin-top:-1.14em; box-shadow:0 3px 0 var(--navy);
+}
+.queueVS {color:#ffe65e;font-size:calc(8.2 * var(--q));transform:rotate(-9deg) skewX(-7deg);animation:queuePop 1.7s ease-in-out infinite alternate}
+.queueStatus {display:grid;gap:calc(.72 * var(--q));background:#171b52df;box-shadow:0 4px 0 #19255060;border-radius:calc(2.4 * var(--q));padding:calc(1.35 * var(--q)) calc(3.6 * var(--q));border:2px solid #cbf6ff;min-width:calc(39 * var(--q))}
+.matchSky .queueStatus p {color:#fff;margin:0;font:clamp(15px,calc(2.6 * var(--q)),31px)/1.04 Lilita}
+.matchSky .queueStatus small {color:#f1faff;font:800 clamp(12px,calc(1.65 * var(--q)),20px)/1.1 Nun}
+.queueMeter {overflow:hidden;border:2px solid #111740;border-radius:20px;height:clamp(8px,calc(1.6 * var(--q)),20px);background:#181538}
+.queueMeter i {display:block;height:100%;width:0;transition:width .65s linear;background:repeating-linear-gradient(115deg,#ffe462 0px 14px,#ffb444 14px 26px);border-radius:20px}
+.matchSky .queueBoard>button {cursor:pointer;font:clamp(15px,calc(2.3 * var(--q)),26px) Lilita;color:#fff;border:3px solid var(--navy);border-radius:15px;background:linear-gradient(#fa8574,#df4763);box-shadow:0 4px var(--navy),inset 0 3px #ffdaba88;padding:.37em 1.45em;text-shadow:0 2px #91334e}
+.matchSky .queueBoard>button:active {transform:translateY(2px)}
+.matchSky.queueReveal {pointer-events:none;animation:queueExit var(--matchTime) ease-in both}
+.matchSky.queueReveal .queueBoard {gap:calc(4 * var(--q))}
+.queueReveal h2 {color:#ffec75}
+.queueReveal .queueBank4,.queueReveal .queueBank5 {display:none}
+@keyframes queueRays {to{transform:rotate(360deg)}}
+@keyframes queueDrift {from{transform:translateX(-7%)}to{transform:translateX(7%)}}
+@keyframes cloudBreak {from{transform:translateX(0)}to{transform:translateX(var(--out,-110%))}}
+@keyframes queueEnter {from{transform:scale(.73);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes queueLook {0%,100%{transform:translate(-17%,3%) rotate(10deg)}33%{transform:translate(6%,-13%) rotate(-8deg)}66%{transform:translate(17%,7%) rotate(0)}}
+@keyframes queueFloat {to{transform:translateY(-5%) rotate(-4deg)}}
+@keyframes queuePop {to{transform:rotate(-6deg) skewX(-7deg) scale(1.07)}}
+@keyframes queueExit {0%,75%{opacity:1}100%{opacity:0}}
+@media (orientation:portrait) {
+  .matchSky {--q:min(1.82vw,1.3dvh)}
+  .queueBoard {gap:3.7dvh}
+  .matchTeams .queueSide {flex-direction:column;gap:1.8dvh}
+  .matchTeams .queueSeat {--disc:min(24vw,16dvh)}
+  .matchTeams .queueBoard {gap:1.65dvh}
+  .queueBank {height:18dvh}
+}
+@media(max-height:400px) and (orientation:landscape) {
+  .matchSky {--q:min(1vw,1.31dvh)}
+  .queueSeat>span {font-size:12px}
+}
+body.calm .matchSky *,body.calm .matchSky *:before {animation:none}
+body.calm .matchSky .queueBank4,body.calm .matchSky .queueBank5 {display:none}
+@media(prefers-reduced-motion:reduce){
+ .matchSky *, .matchSky *:before {animation:none!important;transition:none!important}
+ .matchSky .queueBank4,.matchSky .queueBank5 {display:none}
+}
+.friendRoom {width:100%; padding:0; background:none; border:0}
+.friendRoom summary {cursor:pointer;list-style:none;margin:0}
+.friendRoom summary::-webkit-details-marker {display:none}
+.friendRoom summary:after {content:'▾';margin-left:.15em}
+.friendRoom[open] summary:after {content:'▴'}
+.friendRoom[open] small {display:block;text-align:center;margin:9px 0}
+.inviteControls {display:flex;gap:10px;align-items:center}
+.duelWait strong {user-select:all}
+.matchSky [hidden]{display:none!important}
+.esRoot:has(.matchSky:not(.queueReveal)) {width:100vw;height:100dvh;aspect-ratio:auto}
+.esRoot .matchSky .queueOrb svg {width:100%}
+.esRoot .matchSky .queueSeats {pointer-events:none}
+.esRoot .matchSky .queueBoard>button {pointer-events:auto}
+@media(max-height:500px) and (orientation:landscape) {
+  .duelWait {padding:5px;gap:5px}
+  .duelWait .duelMascot {width:15dvh}
+  .duelWait p {margin:0;font-size:14px}
+}

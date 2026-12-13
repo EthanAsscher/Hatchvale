@@ -178,6 +178,25 @@ test('Four keepers share a PostgreSQL world across trades, market, chats and onl
     assert.equal(report.circulating, 6);
     assert.equal(report.incubating, 0);
   });
+  await t.test('Private rooms remain private while public seats can be cancelled and requeued', async () => {
+    const enter = (p, kind, code) => p.send('duel', { k: 10, kind, code, pet: p.pet, key: p.key });
+    const host = await enter(a, 'host');
+    const queue = await enter(b, 'quick');
+    assert.notEqual(queue.code, host.code);
+    assert.equal(queue.expires - queue.now, 8000);
+    await enter(b, 'leave', queue.code);
+    const rival = await enter(c, 'quick');
+    assert.equal(rival.rival, null);
+    const paired = await enter(b, 'quick');
+    assert.equal(paired.code, rival.code);
+    assert.equal(paired.rival.name, c.state.me.name);
+    assert.equal((await enter(a, 'poll', host.code)).rival, null);
+    await enter(a, 'leave', host.code);
+    await enter(b, 'leave', paired.code);
+    const last = await enter(d, 'quick');
+    later(8000);
+    assert.equal((await enter(d, 'poll', last.code)).expired, true);
+  });
   await t.test(
     'Finish all 15 head-to-head games, release seats and verify both scores on PostgreSQL',
     async () => {

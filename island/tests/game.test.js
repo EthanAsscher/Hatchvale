@@ -2158,7 +2158,7 @@ test('a barrel trick only counts once it has landed', () => {
   assert.equal(skillMask(9, s) & 4, 4);
 });
 
-import { multiplayerGames } from '../app/multiplayer.js';
+import { multiplayerGames, readInvite } from '../app/multiplayer.js';
 test('playable multiplayer formats link to unique, active solo adventures without changing the catalogue', () => {
   const ids = multiplayerGames.map((m) => m.k);
   assert.deepEqual(
@@ -2871,4 +2871,96 @@ test('the keyboard seats stay independent and both players can steer, jump and b
     assert.equal(q.s.air, 1);
     assert.equal(Math.sign(q.s.lean), i ? 1 : -1);
   }
+});
+
+test('Public crews keep real rivals, separate formats and share CPU turns after eight seconds', () => {
+  const one = game(),
+    { w } = one,
+    two = game(w, 'second'),
+    three = game(w, 'third'),
+    four = game(w, 'fourth');
+  const t = start + 9000;
+  const enter = (p, kind, dt = 0, options = {}) =>
+    roomAction(
+      w,
+      p.u,
+      {
+        kind,
+        key: String(p.u.i).padStart(32, '0'),
+        pet: p.id,
+        bay: 1,
+        ...options,
+      },
+      t + dt,
+    ).room;
+  const host = enter(one, 'crew');
+  const other = enter(two, 'quick');
+  assert.equal(host.size, 4);
+  assert.notEqual(host.code, other.code);
+  const code = host.code;
+  assert.equal(enter(three, 'crew', 2000).code, code);
+  assert.equal(enter(one, 'poll', 7999, { code }).searching, true);
+  assert.notEqual(enter(four, 'crew', 8000).code, code);
+  const r = enter(one, 'poll', 8001, { code });
+  assert.equal(r.players.length, 4);
+  assert.deepEqual(
+    r.players.map((p) => !!p.cpu),
+    [false, false, true, true],
+  );
+  assert.equal(enter(three, 'poll', 8002, { code }).b.seed, r.b.seed);
+  const cpu = enter(two, 'poll', 8002, { code: other.code });
+  assert.ok(cpu.players[1].cpu);
+  const shot = (p, r) =>
+    enter(p, 'throw', r.ready - t + 1, {
+      code: r.code,
+      game: r.game,
+      turn: r.b.turn,
+      move: { power: 61, angle: 38, egg: 0 },
+    });
+  const first = shot(one, r),
+    second = shot(three, first);
+  assert.equal(second.b.turn, 2);
+  const third = enter(three, 'poll', second.ready - t + 1361, { code });
+  assert.equal(third.b.turn, 3);
+  assert.ok(third.last.move);
+  const fourth = enter(one, 'poll', third.ready - t + 1361, { code });
+  assert.equal(fourth.b.turn, 4);
+  assert.deepEqual(enter(three, 'poll', third.ready - t + 1362, { code }).b, fourth.b);
+  const duet = shot(two, cpu);
+  assert.equal(enter(two, 'poll', duet.ready - t + 1361, { code: cpu.code }).b.turn, 2);
+  enter(two, 'leave', duet.ready - t + 1400, { code: cpu.code });
+  assert.ok(!w.splashRooms[cpu.code]);
+});
+
+test('Invite links only open supported game and team combinations', () => {
+  for (const { k } of multiplayerGames) {
+    const code = 'A3D7RX';
+    assert.deepEqual(readInvite(`#play=${k}-2-${code}`), { k, size: 2, code });
+    assert.deepEqual(readInvite(`#play=${k}-4-${code}`), k === 16 ? { k, size: 4, code } : null);
+  }
+  for (const hash of ['#play=99-2-ABCD23', '#play=3-2-XY', '#play=3-2-ABCD23&', '#play=3-2-<test>'])
+    assert.equal(readInvite(hash), null);
+});
+
+test('Cancelling a crew search moves the next keeper up and frees the remaining seats', () => {
+  const host = game(),
+    { w } = host,
+    second = game(w, 'second'),
+    third = game(w, 'third');
+  const enter = (who, kind, code, ms = 0) =>
+    roomAction(
+      w,
+      who.u,
+      { kind, key: String(who.u.i).padStart(32, '0'), pet: who.id, bay: 0, code },
+      start + 9000 + ms,
+    ).room;
+  const { code } = enter(host, 'crew');
+  assert.throws(() => enter(third, 'join', code), /Find a player/);
+  assert.equal(enter(second, 'crew').me, 1);
+  enter(host, 'leave', code);
+  assert.equal(enter(second, 'poll', code).me, 0);
+  assert.equal(enter(third, 'crew').code, code);
+  enter(second, 'leave', code);
+  enter(third, 'leave', code);
+  assert.ok(!w.splashRooms[code]);
 });
