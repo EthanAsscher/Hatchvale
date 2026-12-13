@@ -1,0 +1,9 @@
+node_modules/
+data/
+*.sqlite*
+*.db*
+*.sql.gz
+*.backup*
+*-codes.*
+.env*
+*.log

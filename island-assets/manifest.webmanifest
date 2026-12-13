@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "Hatchvale",
+  "short_name": "Hatchvale",
+  "description": "Hatch eggs, raise pets and compete in the Sky Cup.",
+  "display": "standalone",
+  "orientation": "landscape",
+  "start_url": "/",
+  "scope": "/",
+  "background_color": "#84d5fd",
+  "theme_color": "#84d5fd",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/hatchvale-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/hatchvale-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    }
+  ]
+}

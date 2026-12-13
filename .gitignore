@@ -1,0 +1,11 @@
+node_modules/
+.env*
+*.db*
+*.sqlite*
+*.log
+.vercel/
+private/
+*-codes.*
+build/
+dist/
+.DS_Store

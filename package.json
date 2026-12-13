@@ -1,9 +1,23 @@
 {
-  "name": "hatchvale-beta",
-  "version": "0.3.0",
+  "name": "hatchvale-online",
   "private": true,
   "type": "module",
+  "version": "0.5.0",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
-    "test": "node verify.mjs"
+    "build": "node tools/build.mjs",
+    "test": "node --test island/tests/*.test.js",
+    "start": "node island/server/main.mjs"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "esbuild": "0.28.2",
+    "prettier": "3.10.2",
+    "sharp": "0.35.6"
   }
 }

@@ -1,1 +1,0 @@
-export function connectDuel(){throw Error('Open the online island to play online.');}

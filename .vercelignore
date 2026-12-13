@@ -1,0 +1,10 @@
+.env*
+**/*.sqlite*
+**/*.db
+**/*-codes.*
+**/data/**
+private/
+docs/
+node_modules/
+dist/
+*.log

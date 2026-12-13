@@ -1,0 +1,395 @@
+#passport {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  overflow: auto;
+  place-items: center;
+  background: linear-gradient(150deg, #01468008, #00426638);
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+.arrival {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  align-items: center;
+  gap: clamp(20px, 4vw, 80px);
+  width: min(1130px, 100%);
+}
+.greeters {
+  display: grid;
+  align-items: center;
+  gap: 24px;
+  pointer-events: none;
+}
+.greeters .title {
+  width: 100%;
+  margin: 0;
+  filter: drop-shadow(0 6px 0 #24334824);
+}
+.newCrew {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+.newCrew > div {
+  width: 35%;
+  margin: 0 -4%;
+  position: relative;
+  filter: drop-shadow(0 10px 2px #4c2a3228);
+  animation: peek 4s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.newCrew > div:nth-child(2) {
+  width: 47%;
+  animation-delay: -1.2s;
+  z-index: 1;
+}
+.newCrew > div:last-child {
+  animation-delay: -2.5s;
+}
+.newCrew svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+@keyframes peek {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(2deg);
+  }
+}
+.accountCard {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  display: grid;
+  gap: 16px;
+  padding: clamp(20px, 2.6vw, 36px);
+  background: #fff7df;
+  border: 4px solid var(--ink);
+  border-radius: 32px;
+  box-shadow:
+    inset 0 5px white,
+    inset 0 -7px #f2d8a3,
+    0 6px var(--ink),
+    0 16px 22px #39264138;
+  text-align: center;
+}
+.accountCard h1 {
+  font-size: clamp(30px, 3vw, 42px);
+  line-height: 1.03;
+}
+.accountCard form {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.accountCard label {
+  display: grid;
+  text-align: left;
+  gap: 5px;
+  font-weight: 900;
+}
+.accountCard input {
+  min-width: 0;
+  width: 100%;
+  font:
+    700 16px Nun,
+    sans-serif;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  color: var(--ink);
+  background: white;
+  padding: 11px 13px;
+  box-shadow: inset 0 3px #4c2a3210;
+  user-select: text;
+}
+.accountCard input:focus-visible {
+  outline: 3px solid #119fba;
+  outline-offset: 2px;
+}
+.accountCard [role='alert'] {
+  font-weight: 800;
+  color: #ad253d;
+}
+.accountCard [role='alert']:empty {
+  display: none;
+}
+.accountCard nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin-top: 4px;
+}
+.accountCard nav button,
+.guestDoor {
+  font:
+    900 16px Nun,
+    sans-serif;
+  color: #155181;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 2px;
+  background: none;
+  border: none;
+}
+.guestDoor {
+  color: #64405a;
+  text-decoration: none;
+}
+.accountCard .wide {
+  margin: 0;
+  width: 100%;
+}
+.accountCard code {
+  font: 700 18px/1.5 monospace;
+  color: #223b68;
+  user-select: all;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  padding: 12px;
+  border-radius: 12px;
+  background: white;
+  border: 2px dashed #8f7693;
+}
+.trialTag {
+  margin: auto;
+  color: #633244;
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: 0.2px;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .arrival {
+    grid-template-columns: 1fr;
+    gap: 0;
+    max-width: 400px;
+  }
+  .greeters {
+    margin: auto;
+    width: min(78vw, 310px);
+    gap: 0;
+  }
+  .greeters .title {
+    max-height: 11svh;
+  }
+  .newCrew {
+    max-width: min(54vw, 27svh);
+    margin: 0 auto -4%;
+    width: 100%;
+  }
+  .accountCard {
+    z-index: 1;
+    padding: 20px;
+    gap: 12px;
+  }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  #passport {
+    padding: 14px 4vw;
+    align-items: safe center;
+  }
+  .arrival {
+    grid-template-columns: 1fr 1.1fr;
+  }
+  .greeters {
+    gap: 2px;
+    max-width: 51svh;
+    justify-self: center;
+  }
+  .accountCard {
+    gap: 6px;
+    padding: 12px 20px 16px;
+    border-radius: 23px;
+  }
+  .accountCard h1 {
+    font-size: 26px;
+  }
+  .accountCard form {
+    gap: 6px;
+  }
+  .accountCard input {
+    padding: 6px 10px;
+  }
+  .accountCard form label {
+    gap: 1px;
+    font-size: 14px;
+  }
+  .accountCard .btn {
+    font-size: 18px;
+    padding: 6px;
+    min-height: 36px;
+  }
+  .accountCard nav button,
+  .guestDoor {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .newCrew > div {
+    animation: none;
+  }
+}
+.greeters .title {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  height: auto;
+}
+.accountCard h1 {
+  position: static;
+  color: var(--ink);
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  letter-spacing: 0;
+}
+.greeters,
+.accountCard,
+.accountCard form,
+.accountCard label,
+.accountCard input {
+  min-width: 0;
+}
+.meetFriend {
+  width: 100%;
+  display: block;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  transform-origin: 50% 94%;
+  transition: transform 0.18s ease;
+  border-radius: 50%;
+}
+.meetFriend:hover {
+  transform: translateY(-4%);
+}
+.meetFriend svg {
+  pointer-events: none;
+}
+.hello {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  transform: translate(-50%, 10px);
+  opacity: 0;
+  font:
+    clamp(14px, 2vw, 22px) Lilita,
+    sans-serif;
+  white-space: nowrap;
+  transition:
+    opacity 0.18s,
+    transform 0.25s;
+  color: #9c2a54;
+  border-radius: 30px;
+  background: #fff8e5;
+  box-shadow: var(--pop);
+  border: 3px solid var(--ink);
+  padding: 5px 12px;
+}
+.happy + .hello {
+  transform: translate(-50%, -98%);
+  opacity: 1;
+}
+.passwordRow {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.accountCard .passwordRow input {
+  padding-right: 62px;
+}
+.seePass {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  padding: 0 12px;
+  color: #155181;
+  font:
+    900 14px Nun,
+    sans-serif;
+  background: transparent;
+}
+.islandTag {
+  color: #775235;
+  text-transform: uppercase;
+  font:
+    900 13px Nun,
+    sans-serif;
+  letter-spacing: 2px;
+  margin-bottom: -9px;
+}
+.welcomeExit {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: inherit;
+  font: inherit;
+}
+#passport {
+  align-items: safe center;
+}
+@media (orientation: portrait) {
+  .loader {
+    background-image: url(/cove-tall.png);
+  }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  .islandTag {
+    display: none;
+  }
+  .accountCard .passwordRow input {
+    padding-right: 58px;
+  }
+  .accountCard nav {
+    margin-top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meetFriend,
+  .hello {
+    transition: none;
+  }
+  .meetFriend:hover {
+    transform: none;
+  }
+}
+.arrivalAudio {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 3px solid var(--ink);
+  background: #fff6d9;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 -4px #f6d598,
+    0 3px var(--ink);
+}
+.arrivalAudio:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 -2px #f6d598;
+}
+.arrivalAudio svg {
+  pointer-events: none;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .arrivalAudio {
+    width: 39px;
+    height: 39px;
+    top: max(9px, env(safe-area-inset-top));
+    left: max(9px, env(safe-area-inset-left));
+  }
+  .greeters {
+    width: min(72vw, 310px);
+  }
+}
