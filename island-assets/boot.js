@@ -117,7 +117,7 @@ function account(info) {
     const login = mode === 'login';
     const nameField = login
       ? '<label>Username or email<input name="name" autocapitalize="none" autocomplete="username" maxlength="254" required spellcheck="false" placeholder="Username or linked email"></label>'
-      : '<label>Username<input name="name" autocapitalize="none" autocomplete="username" maxlength="24" minlength="3" required spellcheck="false" placeholder="Your private login" pattern="[A-Za-z][A-Za-z0-9_]{2,23}" title="Use 3–24 letters, numbers or underscores. Start with a letter."></label>';
+      : `<label>${create ? 'Username · visible to other players' : 'Username'}<input name="name" autocapitalize="none" autocomplete="username" maxlength="24" minlength="3" required spellcheck="false" placeholder="${create ? 'Your in-game name' : 'Your username'}" pattern="[A-Za-z][A-Za-z0-9_]{2,23}" title="Use 3–24 letters, numbers or underscores. Start with a letter."></label>`;
     const extra = create
       ? '<label><span>Email <span class="optionalField">(optional)</span></span><input type="email" autocomplete="email" name="email" maxlength="254" autocapitalize="none" spellcheck="false" placeholder="Sign in with email too"></label>'
       : reset
@@ -161,6 +161,7 @@ function account(info) {
       submit.textContent = create ? 'Creating your island…' : reset ? 'Recovering…' : 'Signing in…';
       f.setAttribute('aria-busy', 'true');
       const data = Object.fromEntries(new FormData(f));
+      if (create) data.publicName = true;
       el('[role=alert]').textContent = '';
       const buttons = card.querySelectorAll('button');
       buttons.forEach((b) => (b.disabled = true));

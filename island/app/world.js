@@ -204,12 +204,19 @@ function migrate(w, t) {
   w.version = 2;
   issue(w, Math.max(2, w.release.n + 1), t);
 }
-export function addPlayer(w, key, now) {
+export function addPlayer(w, key, now, signupName) {
   if (w.keys[key]) return w.people[w.keys[key]];
   const i = w.nextUser++;
   const taken = new Set(all(w).map((keeper) => keeper.name.toLowerCase()));
-  let defaultName = 'Keeper ' + i;
-  for (let v = 1; taken.has(defaultName.toLowerCase()); v++) defaultName = 'Keeper ' + i + '-' + v;
+  // A keeper can already have claimed the requested public name through a rename.
+  const base = typeof signupName === 'string' && /^[A-Za-z][A-Za-z0-9_]{2,23}$/.test(signupName)
+    ? signupName
+    : 'Keeper ' + i;
+  let defaultName = base;
+  for (let v = 1; taken.has(defaultName.toLowerCase()); v++) {
+    const suffix = '-' + v;
+    defaultName = base.slice(0, 24 - suffix.length) + suffix;
+  }
   const u = {
     ...newWallet(),
     mineLevel: 1,
@@ -442,7 +449,9 @@ export function action(w, u, a, t) {
     }
     case 'alias':
     case 'rename': {
-      const name = str(a.name);
+      const name = a.op === 'alias' ? String(a.name ?? '').trim() : str(a.name);
+      if (a.op === 'alias')
+        check(/^[A-Za-z0-9_ '-]{2,24}$/.test(name), 'Use 2–24 letters, numbers, spaces, underscores, dashes or apostrophes.');
       check(
         name.length >= 2 && /[a-z0-9]/i.test(name),
         'Use at least two characters, including a letter or number.',
@@ -457,6 +466,7 @@ export function action(w, u, a, t) {
           'That keeper number belongs to another island.',
         );
         u.name = name;
+        u.nameChosen = true;
       } else {
         mine();
         p.name = name;

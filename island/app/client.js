@@ -545,7 +545,7 @@ function showWelcome() {
  <span class="plate">${icon(dragons[i].type, 34)}${dragons[i].name}</span></button>`,
    )
    .join('')}</div>
- <div class="prompt">${S.test ? 'Admin Mode · Private test island' : (S.login ? 'Signed in' : 'Local preview') + ' · Keeper #' + pad(U.i)} · Tap a hatchling to meet them${S.login && !S.test ? ' · <button class="welcomeExit" data-a="logout">Sign out</button>' : ''}</div></div>`;
+ <div class="prompt">${S.test ? 'Admin Mode · Private test island' : (S.login ? U.name : 'Local preview') + ' · #' + pad(U.i)} · Tap a hatchling to meet them${S.login && !S.test ? ' · <button class="welcomeExit" data-a="logout">Sign out</button>' : ''}</div></div>`;
 }
 function meet(k) {
   const d = dragons[k];
@@ -875,7 +875,7 @@ export async function start() {
     home();
     pendingSave = loadReplay(saveKey(U.i, testIsland), U);
     if (pendingSave) retryPanel(true);
-    else openInvitation();
+    else if (!openInvitation()) offerPublicName();
   } else if (ok) showWelcome();
   if (!ok && modal !== 'login' && modal !== 'maintenance')
     panel(
@@ -1230,6 +1230,8 @@ async function act(e) {
       home();
       play('chirp');
       if (openInvitation()) return;
+      offerPublicName();
+      if (modal) return;
       if (owned().length === 1) toast('Tap your pet to play together, or pick an adventure!');
       return;
     default:
@@ -1251,6 +1253,7 @@ const dock = [
   ['work', 'Map', 'Adventures'],
   ['eggs', 'Egg', 'Hatchery'],
   ['cup', 'Trophy', 'Sky Cup'],
+  ['parade', 'Rosette', 'Pet Parade'],
   ['market', 'Shop', 'Market'],
   ['shop', 'Bag', 'Shop'],
 ];
@@ -1276,13 +1279,16 @@ function redrawDock() {
   if (!bar) return;
   bar.classList.toggle('playing', !!p);
   bar.setAttribute('aria-label', p ? 'Play with ' + p.name : 'Island menu');
+  const colors = p
+    ? ['#ffbd65', '#a4e987', '#74e3f7', '#ffce44', '#ff9483', '#b7a4ff', '#fffbed']
+    : ['#ffbd65', '#a4e987', '#74e3f7', '#ffce44', '#ffa2d6', '#ff9483', '#b7a4ff'];
   bar.innerHTML = list
     .map(
       ([a, k, txt], i) =>
-        `<button aria-label="${txt}" data-a="${a}" id="${a.split(':')[0]}Icon" style="--bg:${['#ffbd65', '#a4e987', '#74e3f7', '#ffce44', '#ff9483', '#b7a4ff', '#fffbed'][i]}">${k === 'Bed' ? straw() : beachIcon(k)}<label>${txt}</label></button>`,
+        `<button aria-label="${txt}" data-a="${a}" id="${a.split(':')[0]}Icon" style="--bg:${colors[i]}">${k === 'Bed' ? straw() : beachIcon(k)}<label>${txt}</label></button>`,
     )
     .join('');
-  $('#cupIcon')?.classList.toggle('notify', !!U.mail.length);
+  $('#paradeIcon')?.classList.toggle('notify', !!U.mail.length);
 }
 function buddySelect(id) {
   selected = id;
@@ -1524,7 +1530,7 @@ function hud() {
   }
   const fr = $('[data-a="friends:0"]');
   if (fr) fr.classList.toggle('notify', incoming() > 0);
-  $('#cupIcon')?.classList.toggle('notify', !!U.mail.length);
+  $('#paradeIcon')?.classList.toggle('notify', !!U.mail.length);
 }
 let ticks;
 function home() {
@@ -1740,21 +1746,43 @@ function petRow(p, action = 'pet:' + p.id, right = age(p), sub = serial(p)) {
   return `<button class="item" data-a="${action}">${circle(p.k)}<div><strong>${p.name || dragons[p.k].name}</strong><small>${sub}</small></div><span class="end">${right}</span></button>`;
 }
 const purse = (target = 0) => '<div class="row"><strong>Balance</strong>' + walletCoin(target) + '</div>';
+async function accountRequest(action, body) {
+  const res = await fetch('/api/account/' + action, {
+    method: 'POST',
+    headers: { 'X-Hatchvale': 'play', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error || 'Please sign in again.');
+  return data;
+}
+// Prior registrations explicitly used a private username. Let the keeper confirm
+// a public display name locally before sending any part of it to the island.
+function offerPublicName() {
+  if (!S.login || S.test || U.nameChosen || U.run || modal || !/^Keeper [0-9]+(?:-[0-9]+)?$/.test(U.name)) return;
+  const p = pets().find((p) => p.id === U.portrait) || pets()[0];
+  panel(
+    'chooseName',
+    'Your public name',
+    `<div class="stack center">
+      <div class="passport"><div class="avatarStamp">${drake(p.k, p.l, p.hat)}</div>
+      <div><h2>Keeper #${pad(U.i)}</h2><b>Your number stays yours</b></div></div>
+      <p>Choose the name players will see on your island, in chat and on the leaderboard. Your login stays the same.</p>
+      <input id="alias" aria-label="Public name" placeholder="Choose a public name" maxlength="24" autocomplete="off" spellcheck="false">
+      ${btn('alias', 'Save public name', 'gold wide')}
+      ${btn('keepAlias', 'Keep current name', 'sm wide')}</div>`,
+    'compact chooseName',
+  );
+  const input = $('#alias');
+  accountRequest('details', {}).then(({ name }) => {
+    if (input?.isConnected && !input.value && document.activeElement !== input) input.value = name;
+  }).catch(() => {}); // A new name can still be typed if the suggestion failed.
+}
 async function loginSettings() {
   if (!S.login || S.test) return;
   panel('loginSettings','Email sign-in','<div id="loginDetails" class="stack loginSettings"><p>Checking your login…</p></div>','compact','profile');
   const box = $('#loginDetails');
   if (!box) return;
-  async function accountRequest(action,body) {
-    const res = await fetch('/api/account/' + action, {
-      method:'POST',
-      headers:{'X-Hatchvale':'play','Content-Type':'application/json'},
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-    if (!res.ok) throw Error(data.error || 'Please sign in again.');
-    return data;
-  }
   try {
     const {name,hasEmail} = await accountRequest('details',{});
     if (!box.isConnected) return;
@@ -1868,7 +1896,8 @@ function profile() {
  ${btn('friends:1', 'All keepers · ' + num(Object.keys(S.people).length), 'sky wide')}
  ${S.login && !S.test ? btn('loginSettings', 'Email sign-in', 'sky wide') : ''}
  ${btn('saves', 'Cloud save &amp; devices', 'teal wide')}
- <div class="rename"><input maxlength="14" id="alias" value="${U.name}" aria-label="Keeper name"/>${btn('alias', 'Save name', 'teal sm')}</div>
+ <small class="center">Public name · Your sign-in stays the same</small>
+ <div class="rename"><input maxlength="24" id="alias" value="${U.name}" aria-label="Public name" autocomplete="off" spellcheck="false"/>${btn('alias', 'Save name', 'teal sm')}</div>
  <strong>Profile pet</strong><div class="riders">${pets()
    .map(
      (q) =>
@@ -3934,7 +3963,7 @@ function cup(chosen = selected) {
       <small>Next up · ${games[next]} in ${timer((S.round + 1) * day)}</small>
     </div>
     <div class="cupRanks">
-      <div class="split">${btn('parade', 'Pet Parade' + (U.mail.length ? ' •' : ''), 'gold sm') + btn('board:1', 'Leagues', 'sky sm')}</div>
+      ${btn('board:1', badgeOf(trophyTotal(U), 26) + ' League standings', 'sky sm wide')}
       ${last ? `<small>Last Cup · ${games[last.game]} · #${last.place} of ${last.total} · +${last.trophies} trophies</small>` : ''}
       <h3>${U.sky ? 'Your rank · #' + rankSky() : 'Daily standings'}</h3>
       <small>A different game each day. Play the same course as everyone else. Your best score counts, with unlimited tries.</small>
@@ -3988,9 +4017,8 @@ function parade(chosen = selected) {
     'parade',
     'Pet Parade',
     `<div class="stack">
- <small class="center">Daily judging · Choose one pet to compete for coins. Sky Cup awards trophies separately.</small>
  ${m ? '<div class="row prize"><h3>Finished #' + m.pos + ' of ' + m.outOf + (m.trophies ? ' · +' + m.trophies + ' trophies' : '') + '</h3>' + btn('prize:' + m.d, 'Collect ' + coin(m.amount), 'gold sm') + '</div>' : ''}
- <div class="skyArena"><div class="cupTitle">${icon('Trophy', 49)}<div><h2>${u ? 'Rank #' + rank(u.score) + ' of ' + S.ranks.length : el + ' Parade'}</h2><b>${u ? u.score + ' points' : el + ' pets +110'}</b><small>Results in ${timer((S.round + 1) * day)}</small><button class="careerBadge" data-a="board:1">${trophyLine()}</button></div></div><div class="wingmate">${drake(p.k, u?.level ?? p.l, u?.hat ?? p.hat)}</div></div>
+ <div class="skyArena paradeStage"><div class="cupTitle">${beachIcon('Rosette')}<div><h2>${u ? 'Rank #' + rank(u.score) + ' of ' + S.ranks.length : el + ' Parade'}</h2><b>${u ? u.score + ' points' : el + ' pets +110'}</b><small>Results in ${timer((S.round + 1) * day)}</small><small>${u ? 'Entered for today' : 'Daily judging for coins'}</small></div></div><div class="wingmate">${drake(p.k, u?.level ?? p.l, u?.hat ?? p.hat)}</div></div>
  ${
    !u
      ? `<div class="riders">${group.map((q) => `<button class="${q === p ? 'selected' : ''}" data-a="parade:${q.id}">${circle(q.k)}${q.name}<small>+${power(q, S.round)} pts</small></button>`).join('')}</div>
@@ -4002,9 +4030,8 @@ function parade(chosen = selected) {
          : '') +
        `<div class="cupCeiling"><span>At this rank ${estimate}</span>Rewards lock at the daily reset.</div>`
  }
- <div class="split">${btn('cup', 'Sky Cup', 'sky sm') + btn('board', 'Standings', 'teal sm')}</div></div>`,
+ ${btn('board', 'Parade standings', 'teal sm wide')}</div>`,
     'cupPanel',
-    'cup',
   );
 }
 function standings(allTime = false) {
@@ -4022,8 +4049,8 @@ function standings(allTime = false) {
     'board',
     allTime ? 'Trophy standings' : 'Pet Parade standings',
     `<div class="stack ladder">
-      <div class="split">${btn('leagues', badgeOf(trophyTotal(U), 28) + ' Leagues', 'sm sky')}${btn('board:0', 'Parade', (allTime ? '' : 'gold ') + 'sm') + btn('board:1', 'All-time', (allTime ? 'gold ' : '') + 'sm')}</div>
-      <div class="ladderTop">${icon('Trophy', 45)}<div><h3>${me ? 'Your rank · #' + me.place : allTime ? 'Trophy standings' : element(S.round) + ' Parade'}</h3>${lead}</div></div>
+      ${allTime ? btn('leagues', badgeOf(trophyTotal(U), 28) + ' Leagues', 'sm sky wide') : ''}
+      <div class="ladderTop">${allTime ? icon('Trophy', 45) : beachIcon('Rosette')}<div><h3>${me ? 'Your rank · #' + me.place : allTime ? 'Trophy standings' : element(S.round) + ' Parade'}</h3>${lead}</div></div>
       <div class="rows">${
         rows
           .map((r) => {
@@ -4152,10 +4179,12 @@ async function interact(a, n, v, b, c, d, e, el) {
       return;
     case 'profile':
       return profile();
+    case 'keepAlias':
     case 'alias':
-      if (await move('alias', { name: $('#alias').value })) {
-        profile();
-        toast('Keeper name saved');
+      if (await move('alias', { name: a === 'keepAlias' ? U.name : $('#alias').value })) {
+        if (modal === 'chooseName') close();
+        else profile();
+        toast('Public name saved');
       }
       return;
     case 'name':

@@ -6,7 +6,8 @@ Pick a starter, raise pets on your island and try 16 adventures. Signed-in keepe
 
 ## First visit
 
-- Create a keeper with a private username and password. The minimum is four characters. Use a longer, unique password for a collection you want to keep.
+- Your sign-up username is also your initial public name. If another keeper has already claimed it, a numeric suffix keeps the two names distinct. Change it in **Keeper passport** without changing your login or keeper number. Older private logins require confirmation before sharing.
+- Passwords have a four-character minimum. Use a longer, unique password for a collection you want to keep.
 - Email is optional. Sign in with your username or linked email and the same password. Use **Keeper passport → Email sign-in** to add, replace or remove an address. Each address can be linked to one account.
 - Save your password in a password manager. Email is a login name only. The game does not send password resets. If you saved a code from the earlier web beta, you can [redeem it once](https://hatchvale.vercel.app/account?recover=1).
 - Choose a starter and wait for the egg to hatch. The first 1,000 confirmed starter choices can include Eclipse. Tap the pet to interact or visit Adventures to play.
@@ -17,7 +18,8 @@ Pick a starter, raise pets on your island and try 16 adventures. Signed-in keepe
 - In **Friends → All keepers**, look up a public name or permanent keeper number. The number follows the order in which accounts first open their islands. A rename never changes it. People still choosing or hatching are visible. Add friends after they hatch to visit their islands, chat and trade.
 - **Adventures → Multiplayer** has 15 head-to-head games and Egg Splash for two or four. Choose **Play a friend → Host room** and share an invite link or the six-character room code. The link opens the right lobby after sign-in. Tap **Join** to take a seat. Private rooms wait for invited players.
 - **Find a player** pairs keepers searching for the same game and format. After eight seconds a CPU fills each open seat. Egg Splash keeps everyone who joined a 2 vs 2 search and runs CPU turns on the server. Friendly matches award no coins or trophies.
-- **Sky Cup** rotates through ten games, one per day. Everyone gets the same course, can retry and ranks by best score. Trophies settle at midnight UTC. Under **Sky Cup → Pet Parade**, submit one pet per day for judging on level, featured type, rarity and outfit. Return after reset for coins.
+- **Sky Cup** rotates through ten games, one per day. Everyone gets the same course, can retry and ranks by best score. Trophies settle at midnight UTC.
+- Open **Pet Parade** directly from the island dock and submit one pet per day for judging on level, featured type, rarity and outfit. Return after reset for coins.
 - **Market → Listings** shows real offers for hatched pack pets. A winning bid reserves coins and a slot. Buy Now deducts any winning bid you already paid. The tracker uses estimates until a sale is recorded.
 - **Market → Registry** shows each edition. Choose a species and search for a serial or keeper name. An egg is reserved at purchase and joins circulation after it hatches. Listed pets remain in circulation. Expired eggs and retired pets never return to the available pool.
 - Keeper numbers, founder places and Eclipse serials are separate sequences. Choosing any starter claims one of the first 1,000 founder places while available. Only an Eclipse choice adds an Eclipse serial. New handovers retain keeper numbers in history. Older text-only records retain the original names.

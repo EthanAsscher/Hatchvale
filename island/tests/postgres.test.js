@@ -51,11 +51,17 @@ test('Postgres persists two logins, founder serials, purchases, recovery, matchi
   const two = await a.send(order);
   assert.equal(two.data.id, one.data.id);
   assert.equal(two.data.state.me.coins, 0);
+  // Recreate the previous schema in this disposable in-memory test world.
+  // Legacy keepers had private logins, with active sessions and numbered pets.
+  await pool.query('DROP TABLE account_signup_name');
   const again = await initialise(pool);
   const signed = await authentication(again, { https: true }).current(a.req);
   assert.equal(signed.id, a.user.id);
   const restored = await dispatch(again, signed, { op: 'sync', protocol });
   assert.equal(restored.data.state.me.i, a.keeper);
+  assert.equal(restored.data.state.me.name, a.s.me.name);
+  assert.equal(restored.data.state.me.name, 'Keeper 1');
+  assert.equal(signed.signupName, null);
   assert.equal(restored.data.state.me.coins, 0);
   assert.equal(restored.data.state.pets.find((p) => p.id === one.data.id).s, 1);
   assert.equal((await a.send({ op: 'history', keeper: a.keeper })).data.rows.length, 2);

@@ -27,7 +27,7 @@ test('Four keepers share a PostgreSQL world across trades, market, chats and onl
   const user = async (name) => {
     const registered = await auth.processForm(
       'register',
-      { name, password: randomUUID() },
+      { name, password: randomUUID(), publicName: true },
       { headers: {} },
       name,
     );
@@ -69,6 +69,7 @@ test('Four keepers share a PostgreSQL world across trades, market, chats and onl
     x.pet = (await x.send('start', { k: x === b || x === c ? darkStarter : 0 })).id;
   const waiting = await a.sync();
   assert.equal(waiting.people[2].starting, true);
+  assert.equal(waiting.people[2].name, 'login_b');
   assert.equal(waiting.people[3].founder, 4);
   const stats = await census(db);
   assert.equal(stats.keepers, 4);

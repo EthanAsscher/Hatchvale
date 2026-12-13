@@ -1456,11 +1456,6 @@ hr {
   .topstat svg {
     width: 23px;
   }
-  .topstat {
-    position: absolute;
-    top: calc(100% + 11px);
-    left: 0;
-  }
   .sides {
     top: 22%;
   }
@@ -2679,7 +2674,6 @@ hr {
     gap: 6px;
   }
   #stats .gemStat {
-    left: calc(100% + 5px);
     padding-right: 10px;
   }
   #stats .gemStat svg {
@@ -3914,12 +3908,24 @@ details p {
   width: 81%;
   max-height: 97%;
 }
-.dock button:nth-child(6) svg {
+.dock #shopIcon svg,
+.dock.playing button:nth-child(6) svg {
   width: 85%;
 }
 .dock label {
   top: 93%;
   font-size: clamp(14px, min(1.96vw, 2.5vh), 26px);
+}
+.dock:not(.playing) {
+  max-width: 96vw;
+}
+@media (max-aspect-ratio: 1/1) {
+  .dock:not(.playing) button {
+    width: min(11.7vw, 10.75vh);
+  }
+  .dock:not(.playing) button label {
+    font-size: clamp(9px, 2.62vw, 20px);
+  }
 }
 .dock.playing button {
   animation: trayIn 0.23s ease-out;
@@ -4345,7 +4351,7 @@ details p {
     width: 18vw;
   }
   .dock:not(.playing) button:nth-child(2) label {
-    font-size: clamp(11px, 2.88vw, 19px);
+    font-size: clamp(9px, 2.72vw, 19px);
   }
 }
 @media (max-aspect-ratio: 2/3) and (min-height: 685px) {
@@ -5116,6 +5122,17 @@ button.friendCard:hover {
 .skyArena,
 .flight {
   background: #21b9ef url(/sky.png) center top / 180% auto;
+}
+.paradeStage .cupTitle > svg,
+.ladderTop > svg {
+  width: 46px;
+  flex-shrink: 0;
+}
+.skyArena.paradeStage {
+  background-image: linear-gradient(115deg, #9d49b97a, #ff98b625), url(/sky.png);
+}
+.paradeStage .cupTitle {
+  background: #51275cdc;
 }
 .skyArena {
   min-height: min(24vh, 213px);
@@ -8647,6 +8664,9 @@ body:not(.calm) .pierKey.now {
 @media (orientation: portrait) and (max-width: 540px) {
   #stats .profile {
     max-width: 43vw;
+  }
+  #stats .profile small {
+    font-size: clamp(10px, 3.25vw, 13px);
   }
 
   #stats .topstat,

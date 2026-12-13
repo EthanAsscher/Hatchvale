@@ -110,9 +110,14 @@ export function authentication(db, { https, ownerUID, signup = true }) {
     const token = tokenOf(req);
     if (!token) return null;
     const row = await db
-      .prepare('SELECT uid FROM session WHERE token_hash=? AND expires>?')
+      .prepare(
+        `SELECT s.uid, n.display_name FROM session s
+        LEFT JOIN account_signup_name n ON n.uid=s.uid WHERE s.token_hash=? AND s.expires>?`,
+      )
       .get(digest(token), Date.now());
-    return row ? { id: row.uid, login: true, owner: !!ownerUID && row.uid === ownerUID } : null;
+    return row
+      ? { id: row.uid, login: true, owner: !!ownerUID && row.uid === ownerUID, signupName: row.display_name }
+      : null;
   };
   let pending = 0;
   async function processForm(route, b, req, ip) {
@@ -221,6 +226,12 @@ export function authentication(db, { https, ownerUID, signup = true }) {
         await db
           .prepare('INSERT INTO account VALUES (?,?,?,?,?,?)')
           .run(uid, name, hashed.toString('hex'), salt, 'disabled:' + uid, Date.now());
+        // Only the new registration form identifies this as a public name.
+        // Never infer it from a later login, email address or legacy transfer.
+        if (b.publicName === true && !b.code)
+          await db
+            .prepare('INSERT INTO account_signup_name(uid,display_name) VALUES(?,?)')
+            .run(uid, identifier.trim());
         if (link) await linkEmail(db, uid, link);
       } else if (route === 'reset') {
         // Redeem one previously issued code. Disabled markers cannot match a SHA-256 digest.

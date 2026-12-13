@@ -308,3 +308,56 @@ test('Link, change and remove email on an existing island with a session and cur
   assert.equal((await login(next)).status, 401);
   assert.equal((await b.game((await login(pair.name)).cookie)).state.me.i, original);
 });
+
+test('A public signup name survives a restart before first sync, with case and underscores intact', async (t) => {
+  const path = join(directory(t), 'names.sqlite');
+  const a = await start(t, path, 'fresh');
+  const pair = { ...creds('Sky_Surfer_0123456789ABC'), email: 'sky@example.org' };
+  const created = await a.post('account/register', { ...pair, publicName: true });
+  assert.equal(created.status, 200);
+  await a.stop();
+  const b = await start(t, path, 'fresh');
+  const login = await b.post('account/login', { name: pair.email, password: pair.password });
+  const first = (await b.game(login.cookie)).state;
+  assert.equal(first.me.name, pair.name);
+  assert.equal(first.people[first.me.i].name, pair.name);
+  assert.ok(!JSON.stringify(first).includes(pair.email));
+  const legacy = await b.post('account/register', creds('private_keeper'));
+  const legacyState = (await b.game(legacy.cookie)).state;
+  assert.equal(legacyState.me.name, 'Keeper 2');
+  assert.equal(legacyState.people[1].name, pair.name);
+  assert.ok(!JSON.stringify((await b.game(created.cookie)).state).includes('private_keeper'));
+});
+
+test('A public rename stays put on login and a later sign-up cannot take it away', async (t) => {
+  const a = await start(t, ':memory:', 'fresh');
+  const pair = { ...creds('Fire_Dragon'), publicName: true };
+  const first = await a.post('account/register', pair);
+  const who = (await a.game(first.cookie)).state.me;
+  const write = (op, rev, body) =>
+    a.game(first.cookie, { op, rev, keeper: who.i, request: randomUUID(), ...body });
+  const egg = await write('start', 0, { k: 0 });
+  assert.equal(egg.status, 200);
+  const gameDb = adapter(a.db);
+  const { uid } = a.db.prepare('SELECT uid FROM account').get();
+  const later = Date.now() + 30000;
+  const send = (op, rev, body) =>
+    dispatch(
+      gameDb,
+      { id: uid, login: true },
+      { protocol, op, rev, keeper: who.i, request: randomUUID(), ...body },
+      () => later,
+    );
+  const hatched = await send('reveal', 1, { id: egg.id });
+  assert.equal(hatched.status, 200);
+  const renamed = await send('alias', 2, { name: 'Wave_Rider' });
+  assert.equal(renamed.data.state.me.name, 'Wave_Rider');
+  assert.equal((await send('alias', 3, { name: 'bad@example.org' })).status, 400);
+  const other = await a.post('account/register', { ...creds('wave_rider'), publicName: true });
+  const login = await a.post('account/login', { ...pair, name: 'fire_dragon' });
+  const synced = (await a.game(login.cookie)).state;
+  assert.equal(synced.me.i, who.i);
+  assert.equal(synced.me.name, 'Wave_Rider');
+  assert.equal((await a.game(other.cookie)).state.me.name, 'wave_rider-1');
+  assert.equal((await a.game(first.cookie)).state.people[1].name, 'Wave_Rider');
+});

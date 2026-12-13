@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS account_signup_name (
+  uid TEXT PRIMARY KEY NOT NULL REFERENCES account(uid) ON DELETE CASCADE,
+  display_name TEXT NOT NULL
+);

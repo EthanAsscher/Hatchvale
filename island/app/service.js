@@ -98,7 +98,7 @@ export async function dispatch(db, identity, b, clock = Date.now) {
       if (!read) return failure(409, 'Sign in again.', { reload: true });
       dirty = true;
     }
-    const u = addPlayer(w, uid, now);
+    const u = addPlayer(w, uid, now, identity.signupName);
     if (b.keeper != null && b.keeper !== u.i)
       return failure(409, 'Keeper changed. Reload to continue.', { reload: true });
     if (!read && b.keeper !== u.i) return refresh();

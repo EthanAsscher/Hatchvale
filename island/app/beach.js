@@ -76,6 +76,22 @@ export function beachIcon(k) {
           dot(46, 45, 11, white, d, 1.5) +
           path('M52 36L49 47L40 54L43 43Z', red, d, 1.5),
       );
+    case 'Rosette':
+      return art(
+        path('M18 31L8 58L20 54L26 62L33 35L40 62L46 54L57 58L46 30Z', '#df3873') +
+          stripe('M21 40L17 50M43 40L47 50', '#ff93ac', 3) +
+          path(
+            'M23 7Q32 -4 41 7Q55 6 53 18Q64 27 53 35Q54 48 41 46Q32 57 23 46Q10 48 11 35Q0 27 11 18Q9 6 23 7Z',
+            '#ff7296',
+          ) +
+          dot(32, 26, 17.5, gold) +
+          dot(32, 25, 14, '#ffe58b', 'none') +
+          stripe('M19 20Q22 13 30 12', '#fff7c3', 3) +
+          path('M24 32Q32 18 40 32Q41 37 35 36Q32 35 29 36Q23 37 24 32Z', d, d, 1) +
+          dot(23.5, 24, 2.8, d, 'none') +
+          dot(32, 20, 3.2, d, 'none') +
+          dot(40.5, 24, 2.8, d, 'none'),
+      );
     case 'Trophy':
       return art(
         path('M15 10H5Q3 32 24 33M49 10H59Q61 32 40 33', 'none', d, 8) +
