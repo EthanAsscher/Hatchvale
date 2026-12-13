@@ -9,6 +9,7 @@ import { makeServer } from '../server/main.mjs';
 import { protocol, shelfKey } from '../app/protocol.js';
 import { dispatch } from '../app/service.js';
 import { randomUUID } from 'node:crypto';
+import { codeHash, newCode } from '../server/auth.mjs';
 
 function directory(t) {
   const root = mkdtempSync(join(tmpdir(), 'hatchvale-'));
@@ -54,7 +55,7 @@ test('Hatchvale login, concurrent starter selection, server restart, second devi
   const res = await a.post('account/register', pair);
   assert.equal(res.status, 200);
   assert.match(res.set, /HttpOnly/);
-  assert.ok(res.recovery);
+  assert.equal('recovery' in res, false);
   const { state } = await a.game(res.cookie);
   assert.equal(state.me.coins, 450);
   const order = { keeper: state.me.i, op: 'start', k: 26, request: randomUUID(), rev: 0 };
@@ -76,16 +77,18 @@ test('Hatchvale login, concurrent starter selection, server restart, second devi
   assert.equal((await b.game(again.cookie)).status, 401);
   assert.equal((await b.game(res.cookie)).status, 200);
 });
-test('Reset replaces the recovery key and revokes earlier sessions', async (t) => {
+test('A previously issued code is honoured once, revokes earlier sessions and is never reissued', async (t) => {
   const a = await start(t, ':memory:');
   const pair = creds(),
     res = await a.post('account/register', pair);
   const user = (await a.game(res.cookie)).state.me.i;
   assert.equal((await a.post('account/login', creds())).status, 401);
-  const next = { ...creds(), code: res.recovery };
+  const code = newCode();
+  a.db.prepare('UPDATE account SET recovery=? WHERE handle=?').run(codeHash(code), pair.name);
+  const next = { ...creds(), code };
   const reset = await a.post('account/reset', next);
   assert.equal(reset.status, 200);
-  assert.notEqual(reset.recovery, res.recovery);
+  assert.equal('recovery' in reset, false);
   assert.equal((await a.game(res.cookie)).status, 401);
   assert.equal((await a.game(reset.cookie)).state.me.i, user);
   assert.equal((await a.post('account/reset', next)).status, 400);
@@ -238,9 +241,70 @@ test('Four characters work for registration, login and recovery. Shorter and bla
   const signed = await a.post('account/register', pair);
   assert.equal(signed.status, 200);
   assert.equal((await a.post('account/login', pair)).status, 200);
-  const reset = { name: pair.name, code: signed.recovery };
+  assert.equal('recovery' in signed, false);
+  const reset = { name: pair.name, code: newCode() };
+  a.db.prepare('UPDATE account SET recovery=? WHERE handle=?').run(codeHash(reset.code), pair.name);
   assert.equal((await a.post('account/reset', { ...reset, password: 'abc' })).status, 400);
   assert.equal((await a.post('account/reset', { ...reset, password: 'r3ed' })).status, 200);
   assert.equal((await a.post('account/login', pair)).status, 401);
   assert.equal((await a.post('account/login', { name: pair.name, password: 'r3ed' })).status, 200);
+});
+
+test('Optional login email shares one island, stays private and cannot replace another account', async (t) => {
+  const a = await start(t, ':memory:');
+  const pair = creds('mango'),
+    email = 'Keeper+One@example.com';
+  const registered = await a.post('account/register', { ...pair, email: '  ' + email + '  ' });
+  assert.equal(registered.status, 200);
+  assert.equal('recovery' in registered, false);
+  const initial = (await a.game(registered.cookie)).state;
+  assert.ok(!JSON.stringify(initial).toLowerCase().includes('example.com'));
+  const duplicate = await a.post('account/register', { ...creds('palm'), email: email.toUpperCase() });
+  assert.equal(duplicate.status, 409);
+  assert.equal(a.db.prepare('SELECT count(*) AS n FROM account').get().n, 1);
+  const emailLogin = await a.post('account/login', { name: email.toUpperCase(), password: pair.password });
+  assert.equal(emailLogin.status, 200);
+  assert.equal((await a.game(emailLogin.cookie)).state.me.i, initial.me.i);
+  assert.equal((await a.post('account/login', pair)).status, 200);
+  assert.equal((await a.post('account/login', { name: email, password: 'nope' })).status, 401);
+  assert.equal((await a.post('account/register', { ...creds('palm'), email: '' })).status, 200);
+  assert.equal((await a.post('account/login', { name: email })).status, 400);
+  assert.equal((await a.post('account/reset', { ...pair, code: 'disabled' })).status, 400);
+  for (const value of ['@test.com', 'mango@', 'a b@example.com', 'a..b@email.com', 123]) {
+    assert.equal((await a.post('account/register', { ...creds('berry'), email: value })).status, 400);
+  }
+});
+
+test('Link, change and remove email on an existing island with a session and current password', async (t) => {
+  const path = join(directory(t), 'account.sqlite');
+  const a = await start(t, path);
+  const pair = creds('rider');
+  const { cookie } = await a.post('account/register', pair);
+  const original = (await a.game(cookie)).state.me.i;
+  const update = { password: pair.password, email: 'palm@example.com' };
+  assert.equal((await a.post('account/details', {})).status, 401);
+  assert.equal((await a.post('account/email', update)).status, 401);
+  assert.equal((await a.post('account/email', { ...update, password: 'oops' }, cookie)).status, 401);
+  assert.equal((await a.post('account/details', {}, cookie)).hasEmail, false);
+  assert.equal((await a.post('account/email', update, cookie)).status, 200);
+  assert.equal((await a.post('account/email', { password: pair.password, email: '' }, cookie)).status, 400);
+  await a.stop();
+  const b = await start(t, path);
+  const login = (name) => b.post('account/login', { name, password: pair.password });
+  assert.equal((await b.post('account/details', {}, cookie)).hasEmail, true);
+  assert.equal((await b.game((await login(update.email)).cookie)).state.me.i, original);
+  await b.post('account/register', { ...creds('other'), email: 'taken@example.com' });
+  assert.equal(
+    (await b.post('account/email', { ...update, email: 'taken@example.com' }, cookie)).status,
+    409,
+  );
+  assert.equal((await login(update.email)).status, 200);
+  const next = 'reef@example.com';
+  assert.equal((await b.post('account/email', { ...update, email: next }, cookie)).status, 200);
+  assert.equal((await login(update.email)).status, 401);
+  assert.equal((await login(next)).status, 200);
+  assert.equal((await b.post('account/unlink', { password: 'oops' }, cookie)).status, 401);
+  assert.equal((await b.post('account/unlink', { password: pair.password }, cookie)).status, 200);
+  assert.equal((await login(next)).status, 401);
+  assert.equal((await b.game((await login(pair.name)).cookie)).state.me.i, original);
 });

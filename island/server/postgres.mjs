@@ -46,10 +46,18 @@ export async function initialise(pool) {
     });
   }
   const status = await pool.query(
-    `SELECT world,realms.revision FROM hv_install JOIN realms USING (id) WHERE id=1`,
+    `SELECT world,realms.revision,to_regclass('public.account_email') AS mail_table FROM hv_install JOIN realms USING (id) WHERE id=1`,
   );
   if (status.rows[0]?.world !== 'web-beta-1' || Number(status.rows[0]?.revision) !== 0)
     throw Error('Wrong world binding');
+  // Add the optional login alias to existing worlds without rebuilding the account or game tables.
+  if (!status.rows[0].mail_table) {
+    await transaction(pool, async (c) => {
+      await c.query('SELECT pg_advisory_xact_lock(826070)');
+      const sql = readFileSync(join(process.cwd(), 'island', 'drizzle', '0005_login_email.sql'), 'utf8');
+      await c.query(sql);
+    });
+  }
   return postgresAdapter(pool);
 }
 

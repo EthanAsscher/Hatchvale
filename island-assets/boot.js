@@ -7,7 +7,6 @@ const game = document.querySelector('#game');
 const params = new URLSearchParams(location.search);
 const where = params.get('admin') === '1' ? '/?admin=1' : '/';
 const el = (s) => game.querySelector(s);
-const recoveryLabel = 'Keep this code somewhere private. You’ll need it if you forget your password.';
 
 // Use the same mixer throughout sign-in, the starter scene and the island.
 // On browsers with autoplay restrictions, retry in a real activation event.
@@ -114,34 +113,30 @@ function account(info) {
     const note = info.preview
       ? '<p class="trialTag">Test island · Separate saves</p>'
       : '<div class="islandTag">✦ Web beta ✦</div>';
+    const login = mode === 'login';
+    const nameField = login
+      ? '<label>Username or email<input name="name" autocapitalize="none" autocomplete="username" maxlength="254" required spellcheck="false" placeholder="Username or linked email"></label>'
+      : '<label>Username<input name="name" autocapitalize="none" autocomplete="username" maxlength="24" minlength="3" required spellcheck="false" placeholder="Your private login" pattern="[A-Za-z][A-Za-z0-9_]{2,23}" title="Use 3–24 letters, numbers or underscores. Start with a letter."></label>';
+    const extra = create
+      ? '<label><span>Email <span class="optionalField">(optional)</span></span><input type="email" autocomplete="email" name="email" maxlength="254" autocapitalize="none" spellcheck="false" placeholder="Sign in with email too"></label>'
+      : reset
+        ? '<label>Previous recovery code<input name="code" autocomplete="off" required spellcheck="false" placeholder="From your original account"></label>'
+        : '';
+    const action = create ? 'Create my island' : reset ? 'Reset password' : 'Sign in';
     card.innerHTML =
       note +
-      '<h1>' +
-      heading +
-      '</h1>' +
-      '<form><label>Username<input name="name" autocapitalize="none" autocomplete="username" maxlength="24" minlength="3" required spellcheck="false" placeholder="Your private login" pattern="[A-Za-z][A-Za-z0-9_]{2,23}" title="Use 3–24 letters, numbers or underscores. Start with a letter."></label>' +
-      (reset
-        ? '<label>Recovery code<input name="code" autocomplete="off" required spellcheck="false" placeholder="From your recovery card"></label>'
-        : '') +
-      '<label>' +
-      (reset ? 'New password' : 'Password') +
-      '<span class="passwordRow"><input name="password" type="password" autocomplete="' +
-      (create || reset ? 'new-password' : 'current-password') +
-      '" required minlength="4" maxlength="128" placeholder="' +
-      (create || reset ? 'At least 4 characters' : 'Your password') +
-      '"><button type="button" class="seePass" aria-label="Show password">Show</button></span></label>' +
-      (create && info.transfer
-        ? '<label>Transfer code <small>Returning keepers only</small><input name="code" autocomplete="off" spellcheck="false" placeholder="Leave blank for a new island"></label>'
-        : '') +
-      '<p role="alert"></p><button type="submit" class="btn gold wide">' +
-      (create ? 'Create my island' : reset ? 'Reset password' : 'Sign in') +
-      '</button></form>' +
-      '<nav>' +
-      (create || reset
-        ? '<button data-mode="login">Already a keeper? Sign in</button>'
-        : (info.signup ? '<button data-mode="register">Create an account</button>' : '') +
-          '<button data-mode="reset">Forgot password?</button>') +
-      '</nav><a href="/?guest=1" class="guestDoor">Try the guest arcade</a>';
+      `<h1>${heading}</h1>
+      <form method="post">
+        ${nameField}${extra}
+        <label>${reset ? 'New password' : 'Password'}<span class="passwordRow">
+          <input name="password" type="password" autocomplete="${login ? 'current-password' : 'new-password'}" required minlength="4" maxlength="128" placeholder="${login ? 'Your password' : 'At least 4 characters'}">
+          <button type="button" class="seePass" aria-label="Show password">Show</button>
+        </span></label>
+        ${create && info.transfer ? '<label>Transfer code <small>Returning keepers only</small><input name="code" autocomplete="off" spellcheck="false" placeholder="Leave blank for a new island"></label>' : ''}
+        <p role="alert"></p><button type="submit" class="btn gold wide">${action}</button>
+      </form>
+      <nav>${login ? (info.signup ? '<button data-mode="register">Create an account</button>' : '') : '<button data-mode="login">Already a keeper? Sign in</button>'}</nav>
+      <a href="/?guest=1" class="guestDoor">Try the guest arcade</a>`;
     const f = el('form');
     const toggle = el('.seePass'),
       password = el('[name=password]');
@@ -153,7 +148,9 @@ function account(info) {
     };
     const submit = el('[type=submit]'),
       label = submit.textContent;
-    f.elements.namedItem('name').value = handle;
+    if (!login && handle.includes('@')) {
+      if (create) f.elements.namedItem('email').value = handle;
+    } else f.elements.namedItem('name').value = handle;
     card
       .querySelectorAll('[data-mode]')
       .forEach((b) => (b.onclick = () => form(b.dataset.mode, f.elements.namedItem('name').value)));
@@ -180,34 +177,7 @@ function account(info) {
         try {
           localStorage.setItem('hvReturning', '1');
         } catch {}
-        if (!result.recovery) return enter();
-        play('chirp', 3);
-        card.innerHTML =
-          '<h1>Save your recovery code</h1><p>' +
-          recoveryLabel +
-          '</p><strong class="loginName"></strong><code></code>' +
-          '<button class="btn sky wide">Copy code</button><a class="btn gold wide" href="' +
-          where +
-          '">I saved it · Play</a>';
-        el('.accountCard a').onclick = (event) => {
-          event.preventDefault();
-          enter();
-        };
-        el('.loginName').textContent = 'Username · ' + result.name;
-        el('code').textContent = result.recovery;
-        el('.accountCard code').setAttribute('tabindex', '0');
-        el('.accountCard button').onclick = async () => {
-          try {
-            await navigator.clipboard.writeText(result.recovery);
-            el('.accountCard button').textContent = 'Copied!';
-          } catch {
-            const range = document.createRange();
-            range.selectNodeContents(el('code'));
-            window.getSelection().removeAllRanges();
-            window.getSelection().addRange(range);
-            el('.accountCard button').textContent = 'Select and copy the code';
-          }
-        };
+        return enter();
       } catch {
         el('[role=alert]').textContent = 'Connection lost. Check your connection and try signing in.';
       } finally {
@@ -221,7 +191,8 @@ function account(info) {
   try {
     returning ||= localStorage.getItem('hvReturning') === '1';
   } catch {}
-  form(!returning && info.signup ? 'register' : 'login');
+  const previousCode = location.pathname === '/account' && params.get('recover') === '1';
+  form(previousCode ? 'reset' : !returning && info.signup ? 'register' : 'login');
 }
 
 try {

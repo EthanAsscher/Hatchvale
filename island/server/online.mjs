@@ -84,7 +84,7 @@ export async function handle(req, res, path, connect = configure) {
         .split(',')[0]
         .trim();
       const result = await auth.processForm(action, bodyOf(req, 4096), req, ip);
-      res.setHeader('Set-Cookie', result.cookie);
+      if (result.cookie) res.setHeader('Set-Cookie', result.cookie);
       return reply(200, result.data);
     }
     const b = bodyOf(req, 2100000);

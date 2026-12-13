@@ -146,16 +146,31 @@
   margin: 0;
   width: 100%;
 }
-.accountCard code {
-  font: 700 18px/1.5 monospace;
-  color: #223b68;
-  user-select: all;
-  overflow-wrap: anywhere;
-  white-space: normal;
-  padding: 12px;
-  border-radius: 12px;
-  background: white;
-  border: 2px dashed #8f7693;
+.optionalField {
+  color: #775c72;
+  font-size: 0.9em;
+  font-weight: 700;
+}
+.loginSettings label {
+  display: grid;
+  gap: 5px;
+  font-weight: 900;
+}
+.loginSettings input {
+  width: 100%;
+  min-width: 0;
+  user-select: text;
+  font-size: 16px;
+}
+.loginSettings [role='alert'] {
+  font-weight: 800;
+  color: #ad253d;
+}
+.loginSettings [role='alert']:empty {
+  display: none;
+}
+.loginSettings p {
+  font-size: 15px;
 }
 .trialTag {
   margin: auto;
@@ -391,5 +406,44 @@
   }
   .greeters {
     width: min(72vw, 310px);
+  }
+}
+
+@media (max-height: 395px) and (orientation: landscape) {
+  #passport {
+    padding: 9px max(3vw, env(safe-area-inset-right)) 14px max(3vw, env(safe-area-inset-left));
+  }
+  .accountCard {
+    gap: 4px;
+    padding: 10px 16px 12px;
+  }
+  .accountCard form {
+    gap: 4px;
+  }
+  .accountCard input {
+    padding: 5px 10px;
+  }
+}
+@media (max-height: 352px) and (orientation: landscape) {
+  .accountCard form label {
+    display: grid;
+    grid-template-columns: 31% 1fr;
+    align-items: center;
+    gap: 4px;
+  }
+  .accountCard .optionalField {
+    display: block;
+    font-size: 11px;
+    line-height: 1.05;
+  }
+  .accountCard .passwordRow input {
+    padding-right: 48px;
+  }
+  .accountCard .seePass {
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .accountCard input::placeholder {
+    font-size: 13px;
   }
 }

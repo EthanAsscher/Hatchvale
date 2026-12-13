@@ -742,6 +742,7 @@ function settings() {
     'Settings',
     `<div class="stack">${S?.canTest ? btn('admin', S.test ? 'Admin Mode · Test controls' : 'Admin Mode', 'ownerButton wide') : ''}${preferenceRows()}
  ${U?.started ? btn('saves', 'Cloud save &amp; devices', 'gold wide') + btn('guide', 'Keeper’s guide', 'sky wide') : ''}
+ ${S?.login && !S.test ? btn('loginSettings', 'Email sign-in', 'sky wide') : ''}
  ${btn('gallery', 'Pet growth gallery', 'sky wide')}
  ${installRequest ? btn('install', 'Install Hatchvale', 'teal wide') : ''}
  ${document.fullscreenEnabled ? btn('fullscreen', document.fullscreenElement ? 'Exit full screen' : 'Full screen', 'sm wide') : ''}
@@ -1158,6 +1159,8 @@ async function act(e) {
         toast('Island synced');
       }
       return;
+    case 'loginSettings':
+      return loginSettings();
     case 'saves':
       return saveCenter();
     case 'walletHistory':
@@ -1730,6 +1733,71 @@ function petRow(p, action = 'pet:' + p.id, right = age(p), sub = serial(p)) {
   return `<button class="item" data-a="${action}">${circle(p.k)}<div><strong>${p.name || dragons[p.k].name}</strong><small>${sub}</small></div><span class="end">${right}</span></button>`;
 }
 const purse = (target = 0) => '<div class="row"><strong>Balance</strong>' + walletCoin(target) + '</div>';
+async function loginSettings() {
+  if (!S.login || S.test) return;
+  panel('loginSettings','Email sign-in','<div id="loginDetails" class="stack loginSettings"><p>Checking your login…</p></div>','compact','profile');
+  const box = $('#loginDetails');
+  if (!box) return;
+  async function accountRequest(action,body) {
+    const res = await fetch('/api/account/' + action, {
+      method:'POST',
+      headers:{'X-Hatchvale':'play','Content-Type':'application/json'},
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) throw Error(data.error || 'Please sign in again.');
+    return data;
+  }
+  try {
+    const {name,hasEmail} = await accountRequest('details',{});
+    if (!box.isConnected) return;
+    const show = (remove = false) => {
+      box.innerHTML = `<strong class="center">Username · <span class="privateName"></span></strong>
+       <p>${remove ? 'Your username and password will still open this island.' : hasEmail ? 'Email sign-in is on. You can replace your linked address below.' : 'Use your email or username with the same password. Your email stays private.'}</p>
+       <form method="post" class="stack">
+       <input type="hidden" name="username" autocomplete="username">
+       ${remove ? '' : `<label>${hasEmail?'New email':'Email'}<input type="email" required name="email" maxlength="254" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false"></label>`}
+       <label>Current password<input name="password" required type="password" autocomplete="current-password" minlength="4" maxlength="128"></label>
+       <p role="alert"></p>
+       <button class="btn wide ${remove?'red':'gold'}" type="submit">${remove?'Confirm removal':hasEmail?'Update email':'Link email'}</button>
+       ${hasEmail? `<button type="button" class="btn sm wide" id="removeLogin">${remove?'Cancel':'Remove email'}</button>`:''}
+       </form>`;
+      box.querySelector('.privateName').textContent=name;
+      const form=box.querySelector('form');
+      form.elements.namedItem('username').value=name;
+      if (hasEmail) box.querySelector('#removeLogin').onclick=()=>show(!remove);
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        const submit=form.querySelector('[type=submit]');
+        if(submit.disabled) return;
+        const body={password:form.elements.namedItem('password').value};
+        if(!remove) body.email=form.elements.namedItem('email').value;
+        const buttons=form.querySelectorAll('button');
+        buttons.forEach(b=>b.disabled=true);
+        const label=submit.textContent;
+        submit.textContent='Saving…';
+        const error=form.querySelector('[role=alert]');
+        error.textContent='';
+        try {
+          await accountRequest(remove?'unlink':'email',body);
+          if (!box.isConnected) return;
+          play('chirp',2);
+          box.innerHTML='<h3 class="center"></h3><p class="center"></p>'+btn('return:profile','Done','teal wide');
+          box.querySelector('h3').textContent=remove?'Email removed':'Email linked';
+          box.querySelector('p').textContent=remove?'Sign in with your username and password.':'You can now use either your username or email with your password.';
+        } catch(e){
+          error.textContent=e.message;
+        } finally {
+          form.elements.namedItem('password').value='';
+          buttons.forEach(b=>b.disabled=false);
+          submit.textContent=label;
+        }
+      };
+    };
+    show();
+  } catch (e) {box.textContent=e.message;}
+}
+
 function saveCenter() {
   const install = installRequest
     ? btn('install', 'Install Hatchvale', 'teal wide')
@@ -1790,6 +1858,7 @@ function profile() {
  <button class="careerLink" data-a="board:1">${trophyLine()} <b>All-time standings</b></button>
  <div class="row"><strong>${S.login ? 'Signed in with Hatchvale' : 'Local preview'}</strong>${S.login ? '<button class="btn sm" data-a="logout">Sign out</button>' : ''}</div>
  ${U.founder ? `<div class="founderSeal">✦ Founder #${pad(U.founder)} / 1,000</div>` : ''}
+ ${S.login && !S.test ? btn('loginSettings', 'Email sign-in', 'sky wide') : ''}
  ${btn('saves', 'Cloud save &amp; devices', 'teal wide')}
  <div class="rename"><input maxlength="14" id="alias" value="${U.name}" aria-label="Keeper name"/>${btn('alias', 'Save name', 'teal sm')}</div>
  <strong>Profile pet</strong><div class="riders">${pets()

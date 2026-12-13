@@ -135,7 +135,7 @@ export function makeServer(db, { origin, ownerUID, world = 'preview', render = f
           req,
           ip,
         );
-        res.setHeader('Set-Cookie', result.cookie);
+        if (result.cookie) res.setHeader('Set-Cookie', result.cookie);
         return json(200, result.data);
       }
       if (path !== '/api/game') return json(404, { error: 'Unknown request.' });
